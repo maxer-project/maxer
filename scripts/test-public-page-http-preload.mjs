@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
 import { createRequire, syncBuiltinESMExports } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -9,7 +9,8 @@ const originalLookup = dns.lookup.bind(dns);
 const host = process.env.MAXER_TEST_PUBLIC_PAGE_HOST;
 const marker = process.env.MAXER_TEST_PUBLIC_PAGE_MARKER;
 const blockFile = process.env.MAXER_TEST_PUBLIC_PAGE_BLOCK_FILE;
-if (!host || !marker || !blockFile) throw new Error('Active-crawl test HTTP fixture is not configured.');
+const requestLog = process.env.MAXER_TEST_PUBLIC_PAGE_REQUEST_LOG;
+if (!host || !marker || !blockFile || !requestLog) throw new Error('Active-crawl test HTTP fixture is not configured.');
 
 dns.lookup = async (hostname, options) => {
   if (String(hostname).toLowerCase() === host.toLowerCase()) {
@@ -27,6 +28,7 @@ https.request = (input, options, callback) => {
     request.emit('close');
   };
   request.end = () => {
+    appendFileSync(requestLog, JSON.stringify({ path: url.pathname, blocked: url.pathname === '/jobs/store-associate-1' && existsSync(blockFile) }) + '\\n', { mode: 0o600 });
     if (url.hostname.toLowerCase() !== host.toLowerCase()) {
       request.emit('error', new Error('Test fixture refused an unexpected host.'));
       return;

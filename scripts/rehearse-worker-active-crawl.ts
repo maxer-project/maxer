@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import Database from 'better-sqlite3';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createOwner } from '../src/lib/server/auth.js';
@@ -22,6 +22,7 @@ const root = mkdtempSync(join(tmpdir(), 'maxer-active-crawl-crash-'));
 const dataDirectory = join(root, 'data');
 const blockFile = join(root, 'block-request');
 const markerFile = join(root, 'request-started');
+const requestLogFile = join(root, 'request-log.ndjson');
 const fixtureHost = 'active-crawl-fixture-example.com';
 const fixtureUrl = 'https://' + fixtureHost + '/careers';
 const jobUrl = 'https://' + fixtureHost + '/jobs/store-associate-1';
@@ -45,6 +46,7 @@ function startWorker(): WorkerProcess {
       MAXER_TEST_PUBLIC_PAGE_HOST: fixtureHost,
       MAXER_TEST_PUBLIC_PAGE_MARKER: markerFile,
       MAXER_TEST_PUBLIC_PAGE_BLOCK_FILE: blockFile,
+      MAXER_TEST_PUBLIC_PAGE_REQUEST_LOG: requestLogFile,
       MAXER_SOURCE_CRAWL_SPACING_MS: '1000',
       MAXER_SOURCE_WORKER_CONCURRENCY: '1'
     },
@@ -136,6 +138,7 @@ try {
   database.prepare('UPDATE scheduled_tasks SET next_run_at = ?, lease_owner = NULL, lease_expires_at = NULL WHERE id = ?')
     .run(new Date(Date.now() - 1000).toISOString(), 'scheduled-search');
   writeFileSync(blockFile, 'hold the first worker inside the active page request\n', { mode: 0o600 });
+  writeFileSync(requestLogFile, '', { mode: 0o600 });
 
   const first = startWorker();
   const stateQuery = database.prepare(
@@ -192,7 +195,8 @@ try {
     storedPostings,
     checkpoint: stateQuery.get(source.id),
     workerStdout: second.stdout,
-    workerStderr: second.stderr
+    workerStderr: second.stderr,
+    requests: readFileSync(requestLogFile, 'utf8')
   }));
   assert.equal(posting.title, 'Store Associate');
   assert.equal(posting.employerName, 'Crash Fixture Retail');
