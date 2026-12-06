@@ -2320,6 +2320,7 @@ export async function runSearch(input: {
   const pref = getSearchPreferences();
   const searchQuery = typeof input.searchQuery === 'string' ? input.searchQuery.trim().slice(0, 120) : pref.searchQuery;
   const locationLabel = typeof input.locationLabel === 'string' ? input.locationLabel.trim().slice(0, 100) : pref.locationLabel;
+  const requestedSourceIds = input.sourceIds === undefined ? null : [...new Set(input.sourceIds)].filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 50);
   const optionalSources: Array<{ id: string; kind: 'adzuna' | 'usajobs' | 'careeronestop' | 'jooble' | 'himalayas'; displayName: string; identifier: string }> = [
     { id: 'builtin-himalayas-us', kind: 'himalayas', displayName: 'Himalayas · US Remote Jobs', identifier: 'US' }
   ];
@@ -2327,10 +2328,12 @@ export async function runSearch(input: {
   if (process.env.USAJOBS_API_KEY?.trim() && process.env.USAJOBS_USER_AGENT_EMAIL?.trim()) optionalSources.push({ id: 'builtin-usajobs', kind: 'usajobs', displayName: 'USAJOBS', identifier: 'us' });
   if (process.env.CAREERONESTOP_API_TOKEN?.trim() && process.env.CAREERONESTOP_USER_ID?.trim()) optionalSources.push({ id: 'builtin-careeronestop-us', kind: 'careeronestop', displayName: 'CareerOneStop', identifier: 'us' });
   if (process.env.JOOBLE_API_KEY?.trim()) optionalSources.push({ id: 'builtin-jooble-us', kind: 'jooble', displayName: 'Jooble', identifier: 'us' });
-  for (const source of optionalSources) {
-    client.prepare('INSERT OR IGNORE INTO source_configurations (id, kind, display_name, identifier, enabled, created_at) VALUES (?, ?, ?, ?, 1, ?)').run(source.id, source.kind, source.displayName, source.identifier, nowIso());
+  // Targeted worker crawls must not mutate the configured source catalog.
+  if (requestedSourceIds === null) {
+    for (const source of optionalSources) {
+      client.prepare('INSERT OR IGNORE INTO source_configurations (id, kind, display_name, identifier, enabled, created_at) VALUES (?, ?, ?, ?, 1, ?)').run(source.id, source.kind, source.displayName, source.identifier, nowIso());
+    }
   }
-  const requestedSourceIds = input.sourceIds === undefined ? null : [...new Set(input.sourceIds)].filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 50);
   const sources = (requestedSourceIds === null
     ? client.prepare("SELECT id, kind, display_name AS displayName, identifier, enabled FROM source_configurations WHERE enabled = 1 AND kind != 'public_page' ORDER BY display_name").all()
     : requestedSourceIds.length

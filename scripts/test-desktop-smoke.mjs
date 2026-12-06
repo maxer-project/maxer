@@ -191,8 +191,11 @@ try {
       descriptionText: 'Help customers troubleshoot software, document support requests, and resolve technical problems.'
     }
   });
-  expect(jobResponse.status()).toBe(201);
-  const job = await jobResponse.json();
+  const jobResponseText = await jobResponse.text();
+  let job;
+  try { job = JSON.parse(jobResponseText); }
+  catch { job = { response: jobResponseText }; }
+  expect(jobResponse.status(), 'POST /api/jobs failed: ' + JSON.stringify(job)).toBe(201);
   expect(job.id).toMatch(/^[0-9a-f-]{36}$/i);
 
   const applicationResponse = await page.request.post(new URL('/api/applications', origin).toString(), {
