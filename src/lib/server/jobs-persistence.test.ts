@@ -602,7 +602,7 @@ describe('persisted source compensation', () => {
       .mockResolvedValueOnce(response('18.50', '22.75'))
       .mockResolvedValueOnce(response('19.50', '23.50')));
 
-    const firstRun = await runSearch();
+    const firstRun = await runSearch({ sourceIds: [source.id] });
     expect(firstRun).toMatchObject({ status: 'completed', resultCount: 1, errorCount: 0 });
 
     const readPay = () => getDatabase().sqlite.prepare(
@@ -627,7 +627,7 @@ describe('persisted source compensation', () => {
       currency: 'USD'
     });
 
-    const secondRun = await runSearch();
+    const secondRun = await runSearch({ sourceIds: [source.id] });
     expect(secondRun).toMatchObject({ status: 'completed', resultCount: 1, errorCount: 0 });
     expect(readPay()).toEqual({
       payMinCents: 1950,
@@ -646,15 +646,15 @@ describe('persisted source compensation', () => {
 
 describe('minimum hourly pay filtering', () => {
   it('excludes confirmed below-minimum ranges, scores matches, and retains unknown or overlapping pay', async () => {
-    addSource({
+    const source = addSource({
       kind: 'greenhouse',
       displayName: 'Minimum Pay Filter Employer',
       identifier: 'minimum-pay-filter-employer'
     });
-    for (const source of listSources()) {
-      if (source.identifier !== 'minimum-pay-filter-employer') updateSourceEnabled(source.id, false);
+    for (const configuredSource of listSources()) {
+      if (configuredSource.id !== source.id) updateSourceEnabled(configuredSource.id, false);
     }
-    approveTestSource(listSources().find((source) => source.identifier === 'minimum-pay-filter-employer')!.id);
+    approveTestSource(source.id);
 
     const listings = [
       { id: 911, title: 'Pay Filter Below Minimum', pay: '$15.00-$19.00 per hour' },
@@ -674,13 +674,13 @@ describe('minimum hourly pay filtering', () => {
       .mockResolvedValueOnce(response(true))
       .mockResolvedValueOnce(response(false)));
 
-    const run = await runSearch();
+    const run = await runSearch({ sourceIds: [source.id] });
     expect(run).toMatchObject({ status: 'completed', resultCount: 4, errorCount: 0 });
 
     try {
       updateSearchPreferences({ ...getSearchPreferences(), minimumPayCents: 2000 });
 
-      const refresh = await runSearch();
+      const refresh = await runSearch({ sourceIds: [source.id] });
       expect(refresh).toMatchObject({ status: 'completed', resultCount: 4, errorCount: 0 });
 
       const visibleTitles = listJobs()
