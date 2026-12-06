@@ -181,7 +181,19 @@ try {
   const posting = database.prepare(
     'SELECT title, employer_name AS employerName FROM job_postings WHERE canonical_key LIKE ? OR title = ? LIMIT 1'
   ).get('%active-crawl-crash-job-1%', 'Store Associate') as { title: string; employerName: string } | undefined;
-  assert.ok(posting, 'The posting returned after restart should be ingested.');
+  const healthDiagnostics = database.prepare(
+    'SELECT status, jobs_returned AS jobsReturned, jobs_fetched AS jobsFetched, jobs_parsed AS jobsParsed, jobs_stored AS jobsStored, jobs_deduplicated AS jobsDeduplicated, rejected_jobs AS rejectedJobs, error_message AS errorMessage FROM source_health_events WHERE source_configuration_id = ? ORDER BY id'
+  ).all(source.id);
+  const storedPostings = database.prepare(
+    'SELECT title, employer_name AS employerName, canonical_key AS canonicalKey FROM job_postings ORDER BY first_seen_at'
+  ).all();
+  assert.ok(posting, 'The posting returned after restart should be ingested. Diagnostics: ' + JSON.stringify({
+    health: healthDiagnostics,
+    storedPostings,
+    checkpoint: stateQuery.get(source.id),
+    workerStdout: second.stdout,
+    workerStderr: second.stderr
+  }));
   assert.equal(posting.title, 'Store Associate');
   assert.equal(posting.employerName, 'Crash Fixture Retail');
 
