@@ -53,16 +53,16 @@ export function listJobDecisionWorkspace(): JobDecisionWorkspaceItem[] {
   const events = client.prepare(`
     SELECT id, job_posting_id AS jobPostingId, decision, reason, created_at AS createdAt
     FROM (
-      SELECT id, job_posting_id, decision, reason, created_at,
+      SELECT id, job_posting_id, decision, reason, created_at, rowid AS eventSequence,
         ROW_NUMBER() OVER (
           PARTITION BY job_posting_id
-          ORDER BY created_at DESC, id DESC
+          ORDER BY created_at DESC, rowid DESC
         ) AS event_rank
       FROM job_decision_events
       WHERE job_posting_id IN (${placeholders})
     )
     WHERE event_rank <= 10
-    ORDER BY createdAt DESC, id DESC
+    ORDER BY createdAt DESC, eventSequence DESC
   `).all(...jobIds) as JobDecisionEvent[];
 
   const eventsByJob = new Map<string, JobDecisionEvent[]>();
