@@ -894,7 +894,9 @@ export async function collectPublicPageJobs(
   else sitemapQueue.push(...new Set([...robots.sitemaps, origin + '/sitemap.xml']));
 
   const startUrl = await validatePageUrl(initial, sourceHost).then((result) => result.url);
-  if (isRobotsAllowed(startUrl, robots)) {
+  // A valid cursor already contains discoveries from the landing page. Re-fetching it on
+  // every restart wastes the per-source request budget before queued pages can resume.
+  if (!checkpointValid && isRobotsAllowed(startUrl, robots)) {
     const landing = await getPage(initial, 'jobs.fetch_details');
     if (landing) {
       if (!/text\/html|application\/xhtml\+xml/.test(landing.contentType)) throw new Error('Career page returned an unsupported content type.');
