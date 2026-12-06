@@ -204,8 +204,8 @@ test('owner setup, job capture, application tracking, export, and permanent dele
   await expect(page.getByText('New design saved to your design library.')).toBeVisible();
 
   await expect(resumePreviewStatus).toContainText('Up to date', { timeout: 20000 });
-  await page.getByRole('button', { name: 'Save to resumes' }).click();
-  await expect(page.getByText('Resume saved to Stored resumes.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save Resume', exact: true }).click();
+  await expect(page.getByText('Resume saved to your document library.')).toBeVisible();
 
   const builderPdfDownloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download PDF' }).first().click();
