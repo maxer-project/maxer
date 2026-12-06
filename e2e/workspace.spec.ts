@@ -310,7 +310,9 @@ test('owner setup, job capture, application tracking, export, and permanent dele
   await expect(page.getByRole('heading', { name: 'Review your profile details' })).toBeVisible();
   await expect(page.getByLabel('Full name')).toHaveValue('Morgan Lee');
   await expect(page.getByLabel('Email', { exact: true })).toHaveValue('morgan.lee@example.com');
-  await expect(page.getByLabel('Skills')).toHaveValue(/Customer service/);
+  const extractedSkills = page.getByRole('region', { name: 'Structured profile skills' });
+  await expect(extractedSkills.getByLabel('Skill 1')).toHaveValue('Customer service');
+  await expect(extractedSkills.getByLabel('Skill 2')).toHaveValue('Microsoft Excel');
   await page.getByLabel('Full name').fill('Morgan L. Lee');
   await page.getByRole('button', { name: 'Continue to final review' }).click();
   await page.getByLabel('I reviewed and corrected these details. I confirm they accurately represent my profile.').check();
