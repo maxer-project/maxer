@@ -83,6 +83,8 @@ const environment = {
   MAXER_DATA_DIR: dataDirectory,
   MAXER_DESKTOP_SMOKE_TEST: '1',
   MAXER_TEST_COMPONENT_HARNESS: '1',
+  // Keep the worker's full taxonomy bootstrap from replacing this deterministic one-row fixture.
+  MAXER_SKIP_STARTUP_RECOMMENDATION_BOOTSTRAP: '1',
   ELECTRON_DISABLE_SECURITY_WARNINGS: '1'
 };
 delete environment.MAXER_DATABASE_KEY;
