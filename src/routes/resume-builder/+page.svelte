@@ -2083,6 +2083,18 @@
   .pdf-edit-match:focus-visible { outline: 2px solid var(--mx-accent); outline-offset: 2px; }
   .pdf-edit-error { margin: 0.7rem; }
   .preview-footnote { padding: 0.65rem 0.9rem; margin: 0; border-top: 1px solid var(--mx-border); }
+  @media (max-width: 1100px) {
+    .resume-builder-page :global(.ui-page-header) {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+    .resume-builder-page :global(.ui-page-actions) {
+      width: 100%;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+  }
+
   @media (max-width: 1050px) {
     .resume-builder-grid { grid-template-columns: minmax(0, 1fr); }
     .resume-preview-panel { position: static; }

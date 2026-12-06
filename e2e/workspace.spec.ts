@@ -175,7 +175,7 @@ test('owner setup, job capture, application tracking, export, and permanent dele
   expect(JSON.stringify(vaultBackup)).not.toContain('e2e-vault-user@example.test');
 
   await page.goto('/resume-builder');
-  await expect(page.getByRole('heading', { name: 'Build your resume' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Resume Studio' })).toBeVisible();
   await expect(page.getByLabel('Full name')).toHaveValue('Morgan Lee');
   const resumePreviewStatus = page.locator('.preview-status');
   await expect(resumePreviewStatus).toContainText('Up to date', { timeout: 20000 });

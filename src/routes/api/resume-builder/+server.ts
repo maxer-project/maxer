@@ -19,7 +19,7 @@ const schema = z.object({
 }).strict();
 
 export const POST: RequestHandler = async ({ locals, request }) => {
-  if (!locals.ownerId) return new Response('Authentication required.', { status: 401 });
+  if (!locals.ownerId) return json({ error: 'Authentication required.' }, { status: 401 });
   let body: unknown;
   try { body = await request.json(); }
   catch { return json({ error: 'Invalid resume data.' }, { status: 400 }); }
