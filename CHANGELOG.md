@@ -6,6 +6,26 @@ This project follows the principles of [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.1.0-beta.2] - 2026-12-06
+
+### Added
+- Added temporary, boot-scoped guest profiles with isolated workspaces.
+
+### Changed
+- Improved desktop startup by waiting for the local UI server before starting background work and avoiding redundant database integrity scans.
+- Bundled the required Material Symbols and PDF font assets into desktop builds.
+
+### Fixed
+- Fixed Windows desktop startup and portable package assembly.
+- Fixed career assessment rendering and refreshed labor-market data during worker startup.
+- Hardened temporary-profile lifecycle and guest-workspace isolation.
+- Fixed resume-studio responsive layout, save-flow expectations, and unauthenticated API error responses.
+- Fixed public-page crawler checkpoint replay and isolated targeted job-source runs from unrelated crawls.
+- Stabilized job-decision ordering, source-health history, and CI test fixtures.
+
+### Beta notes
+- Back up the local workspace before upgrading. Do not downgrade over a migrated workspace; use a verified backup for rollback.
+
 ## [0.1.0-beta.1] - 2026-12-03
 
 ### Fixed
