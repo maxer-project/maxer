@@ -47,6 +47,8 @@ function startWorker(): WorkerProcess {
       MAXER_TEST_PUBLIC_PAGE_MARKER: markerFile,
       MAXER_TEST_PUBLIC_PAGE_BLOCK_FILE: blockFile,
       MAXER_TEST_PUBLIC_PAGE_REQUEST_LOG: requestLogFile,
+      MAXER_TEST_PUBLIC_PAGE_TRACE: '1',
+      MAXER_SKIP_STARTUP_RECOMMENDATION_BOOTSTRAP: '1',
       MAXER_SOURCE_CRAWL_SPACING_MS: '1000',
       MAXER_SOURCE_WORKER_CONCURRENCY: '1'
     },
@@ -196,6 +198,7 @@ try {
     checkpoint: stateQuery.get(source.id),
     workerStdout: second.stdout,
     workerStderr: second.stderr,
+    firstCheckpoint: JSON.parse(firstState.cursorJson),
     requests: readFileSync(requestLogFile, 'utf8')
   }));
   assert.equal(posting.title, 'Store Associate');

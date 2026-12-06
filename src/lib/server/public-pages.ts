@@ -685,9 +685,28 @@ export async function collectPublicPageJobs(
   let checkpointVisitedSitemaps: string[] = [];
   let checkpointReady = false;
   let checkpointValid = false;
+  let checkpointTrace: Record<string, unknown> | null = null;
+  const traceTestCrawl = (event: string, details: Record<string, unknown>): void => {
+    if (process.env.MAXER_TEST_PUBLIC_PAGE_TRACE === '1') {
+      process.stdout.write('MAXER_TEST_PUBLIC_PAGE_CRAWL ' + JSON.stringify({
+        event,
+        sourceId: config.id,
+        ...details
+      }) + '\\n');
+    }
+  };
   if (cursorRow?.cursorJson) {
     try {
       const saved = JSON.parse(cursorRow.cursorJson) as { version?: number; phase?: string; host?: string; pending?: unknown; careerPages?: unknown; pendingSitemaps?: unknown; visitedSitemaps?: unknown };
+      checkpointTrace = {
+        version: saved.version ?? null,
+        phase: saved.phase ?? null,
+        host: saved.host ?? null,
+        pending: Array.isArray(saved.pending) ? saved.pending : null,
+        careerPages: Array.isArray(saved.careerPages) ? saved.careerPages : null,
+        pendingSitemaps: Array.isArray(saved.pendingSitemaps) ? saved.pendingSitemaps : null,
+        visitedSitemaps: Array.isArray(saved.visitedSitemaps) ? saved.visitedSitemaps : null
+      };
       if ((saved.version === 1 || saved.version === 2) && saved.host === sourceHost && Array.isArray(saved.pending)) {
         checkpointValid = true;
         checkpointReady = saved.version === 2 && saved.phase === 'ready';
@@ -720,6 +739,14 @@ export async function collectPublicPageJobs(
       }
     } catch { /* Discard malformed or stale page cursors. */ }
   }
+  traceTestCrawl('cursor-read', {
+    initial,
+    sourceHost,
+    saved: checkpointTrace,
+    checkpointValid,
+    checkpointReady,
+    checkpointPending
+  });
   if (cursorRow?.cursorJson && !checkpointValid) {
     database.transaction(() => {
       database.prepare('DELETE FROM source_crawl_checkpoint_jobs WHERE source_configuration_id = ?').run(config.id);
@@ -927,6 +954,14 @@ export async function collectPublicPageJobs(
   }
   pendingSitemapUrls = sitemapQueue.slice(sitemapIndex);
   const pageQueue = [...new Set([...checkpointPending, ...careerPages, ...jobPages])].filter((value) => value !== initial);
+  traceTestCrawl('page-queue', {
+    checkpointPending,
+    careerPages: [...careerPages],
+    jobPages: [...jobPages],
+    visitedSitemaps: [...visitedSitemaps],
+    robotsRules: robots.rules,
+    pageQueue
+  });
   const queuedPages = new Set(pageQueue);
   persistCheckpoint(pageQueue, [...jobs.values()], pendingSitemapUrls);
   let index = 0;
@@ -939,12 +974,22 @@ export async function collectPublicPageJobs(
     if (!pageUrl) continue;
     const url = new URL(pageUrl);
     if (!isRobotsAllowed(url, robots)) {
+      traceTestCrawl('page-skipped-robots', { pageUrl, robotsRules: robots.rules });
       persistCheckpoint(pageQueue.slice(index + 1));
       continue;
     }
     // Keep the current page at the head until its result and new cursor commit together.
+    traceTestCrawl('page-fetch', { pageUrl });
     persistCheckpoint(pageQueue.slice(index));
     const response = await getPage(pageUrl, 'jobs.fetch_details');
+    traceTestCrawl('page-response', {
+      pageUrl,
+      status: response?.status ?? null,
+      contentType: response?.contentType ?? null,
+      requestLimitReached: state.requestLimitReached,
+      pageLimitReached: state.pageLimitReached,
+      timeLimitReached: state.timeLimitReached
+    });
     await hooks.afterPageResponse?.(pageUrl);
     if (!response) {
       const interrupted = state.requestLimitReached || state.pageLimitReached || state.timeLimitReached;
@@ -958,6 +1003,7 @@ export async function collectPublicPageJobs(
     if (isAccessChallengePage(response.body)) throw new Error('The source returned a bot challenge or access-denied page. Collection was stopped.');
     rememberDetectedBoard(response.body);
     const pageJobs = extractJobPostingStructuredData(response.body, pageUrl, config.displayName);
+    traceTestCrawl('page-parsed', { pageUrl, jobsFound: pageJobs.length });
     for (const job of pageJobs) jobs.set(job.sourceUrl ?? job.sourceJobId, job);
     if (careerPages.has(pageUrl)) {
       for (const link of careerLinks(response.body, pageUrl, sourceHost)) {
