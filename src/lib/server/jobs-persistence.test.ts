@@ -542,8 +542,8 @@ describe('source health history', () => {
       .mockRejectedValueOnce(new Error('network unavailable')));
 
     try {
-      expect(await runSearch()).toMatchObject({ status: 'completed', resultCount: 0, errorCount: 0 });
-      expect(await runSearch()).toMatchObject({ status: 'failed', resultCount: 0, errorCount: 1 });
+      expect(await runSearch({ sourceIds: [source.id] })).toMatchObject({ status: 'completed', resultCount: 0, errorCount: 0 });
+      expect(await runSearch({ sourceIds: [source.id] })).toMatchObject({ status: 'failed', resultCount: 0, errorCount: 1 });
 
       const latest = listSourceHealthHistory(source.id, 1);
       expect(latest.events).toHaveLength(1);
