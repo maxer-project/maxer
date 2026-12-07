@@ -40,7 +40,7 @@ See the [development guide](docs/development.md) for test commands and optional 
 
 ## Install a release
 
-Download the native installer for your operating system and CPU architecture from the [GitHub Releases](https://github.com/AllenRogers6/maxer/releases) page. Review the release notes and verify the downloaded files against the published `SHA256SUMS` file before installing.
+Download the native installer for your operating system and CPU architecture from the [GitHub Releases](https://github.com/maxer-project/maxer/releases) page. Review the release notes and verify the downloaded files against the published `SHA256SUMS` file before installing.
 
 - **Windows x64:** install the NSIS `.exe` installer or extract `maxer-windows-x64-electron-portable.zip` and launch `Maxer.exe` / `Start-Maxer.cmd`. Signed releases have an Authenticode publisher identity. Unsigned prereleases are clearly labeled and may show SmartScreen or unknown-publisher warnings.
 - **Linux x64:** run the AppImage after making it executable (`chmod +x ./<file>.AppImage`) or install the Arch package with `sudo pacman -U ./<file>.pacman`. The `maxer-linux-x64-electron-portable.tar.gz` contains the complete unpacked Electron application; the separate `maxer-linux-x64.tar.gz` is the Node.js server/worker portable build. A supported Secret Service keyring or KWallet is required for Electron desktop database-key storage.
