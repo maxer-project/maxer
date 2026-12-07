@@ -104,6 +104,11 @@ jobs:
       - name: Run desktop helper tests
         run: npm run test:desktop
 
+      - name: Validate desktop release builder scripts
+        run: |
+          node --check scripts/build-signed-desktop.mjs
+          node --check scripts/build-unsigned-desktop.mjs
+
       - name: Audit production and development dependencies
         run: npm audit --audit-level=high
 
