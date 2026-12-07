@@ -42,6 +42,14 @@ function requestEvent(
   return { locals: { ownerId }, request, url } as unknown as Parameters<typeof describeCareers>[0] | Parameters<typeof getCareerAssessment>[0];
 }
 
+function interestFitOrder(correlation: number | null): number {
+  if (typeof correlation !== 'number' || !Number.isFinite(correlation)) return 4;
+  if (correlation >= 0.729) return 0;
+  if (correlation >= 0.608) return 1;
+  if (correlation >= 0) return 2;
+  return 3;
+}
+
 function answers(): CareerAssessmentAnswers {
   return {
     instrumentVersion: 2,
@@ -193,7 +201,13 @@ describe('Find My Career data and API', () => {
     expect(payload.assessment.matches).toHaveLength(40);
     expect(new Set(payload.assessment.matches.map((match) => match.jobZone)).size).toBe(4);
     expect([2, 3, 4, 5].every((zone) => payload.assessment.matches.filter((match) => match.jobZone === zone).length <= 10)).toBe(true);
-    expect(payload.assessment.matches.every((match, index, matches) => index === 0 || match.matchScore <= matches[index - 1]!.matchScore)).toBe(true);
+    expect(payload.assessment.matches.every((match, index, matches) =>
+      index === 0 || interestFitOrder(match.interestCorrelation) >= interestFitOrder(matches[index - 1]!.interestCorrelation)
+    )).toBe(true);
+    expect(payload.assessment.matches.every((match, index, matches) =>
+      index === 0 || interestFitOrder(match.interestCorrelation) !== interestFitOrder(matches[index - 1]!.interestCorrelation) ||
+        match.matchScore <= matches[index - 1]!.matchScore
+    )).toBe(true);
     expect(payload.assessment.matches.every((match) => match.rankingFactors !== undefined)).toBe(true);
     expect(payload.assessment.matches.every((match) => match.rankingCoverage === 100)).toBe(true);
     expect(payload.assessment.matches.every((match) => match.rankingFactors?.taskPreferences === null && match.rankingFactors?.resumeSkills === null)).toBe(true);
@@ -202,12 +216,17 @@ describe('Find My Career data and API', () => {
     expect(payload.assessment.matches.every((match) => typeof match.interestCorrelation === 'number' && match.interestCorrelation >= 0)).toBe(true);
     expect(payload.assessment.matches.every((match) => match.medianAnnualWage !== null)).toBe(true);
 
+    getDatabase().sqlite.prepare('UPDATE career_assessments SET matches_json=? WHERE id=?')
+      .run(JSON.stringify([...payload.assessment.matches].reverse()), payload.assessment.id);
     const stored = await getCareerAssessment(requestEvent('GET', '/api/career-assessments'));
     expect(stored.status).toBe(200);
-    const saved = await stored.json() as { assessment: { id: string; answers: CareerAssessmentAnswers; matches: Array<{ soc: string }> }; assessments: Array<{ id: string }> };
+    const saved = await stored.json() as { assessment: { id: string; answers: CareerAssessmentAnswers; matches: Array<{ soc: string; matchScore: number; interestCorrelation: number | null }> }; assessments: Array<{ id: string }> };
     expect(saved.assessment.id).toBe(payload.assessment.id);
     expect(saved.assessment.answers).toEqual(answers());
     expect(saved.assessments).toHaveLength(1);
+    expect(saved.assessment.matches.every((match, index, matches) =>
+      index === 0 || interestFitOrder(match.interestCorrelation) >= interestFitOrder(matches[index - 1]!.interestCorrelation)
+    )).toBe(true);
     expect(payload.assessment.matches.some((match) => match.workValueFit !== null)).toBe(true);
 
     const firstMatch = payload.assessment.matches[0]!;
@@ -265,6 +284,9 @@ describe('Find My Career data and API', () => {
     const payPayload = await payOnly.json() as { assessment: { id: string; matches: Array<{ soc: string; matchScore: number; interestCorrelation: number | null; interestFit: string | null; rankingFactors: Record<string, number | null> }> } };
     expect(interestPayload.assessment.matches[0]?.soc).not.toBe(payPayload.assessment.matches[0]?.soc);
     expect(payPayload.assessment.matches[0]?.rankingFactors.pay).toBe(100);
+    expect(payPayload.assessment.matches.every((match, index, matches) =>
+      index === 0 || interestFitOrder(match.interestCorrelation) >= interestFitOrder(matches[index - 1]!.interestCorrelation)
+    )).toBe(true);
     expect(payPayload.assessment.matches.some((match) => match.interestCorrelation !== null && match.interestCorrelation < 0 && match.interestFit === null)).toBe(true);
     expect(interestPayload.assessment.matches[0]?.rankingFactors.pay).toBeGreaterThanOrEqual(0);
     removeSavedCareerAssessment(interestPayload.assessment.id);
