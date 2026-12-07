@@ -3,9 +3,9 @@ import { parseJobContent } from '#lib/job-content.js';
 import { listResumeEvidenceSnippets } from './resume-preparation.js';
 import { getDatabase } from './db/index.js';
 
-type InterviewFormat = 'unspecified' | 'phone' | 'video' | 'onsite' | 'panel' | 'technical' | 'other';
+export type InterviewFormat = 'unspecified' | 'phone' | 'video' | 'onsite' | 'panel' | 'technical' | 'other';
 
-interface InterviewRound {
+export interface InterviewRound {
   id: string;
   name: string;
   scheduledAt: string | null;
@@ -378,7 +378,7 @@ export function listInterviewPreparationWorkspaces(nowMs = Date.now(), limit = 2
     'FROM applications a JOIN job_postings j ON j.id = a.job_posting_id',
     "WHERE a.status NOT IN ('rejected', 'withdrawn', 'closed')",
     'ORDER BY a.updated_at DESC LIMIT ?'
-  ].join('\\n')).all(safeLimit) as Array<{
+  ].join('\n')).all(safeLimit) as Array<{
     id: string;
     status: string;
     updatedAt: string;
