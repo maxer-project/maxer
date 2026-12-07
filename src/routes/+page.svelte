@@ -78,6 +78,7 @@
   $: selectableJobIds = data.jobs.filter((job) => !trackedJobIds.has(job.id)).map((job) => job.id);
   let mobileDetailOpen = false;
   let dismissDialogOpen = false;
+  let deletePresetDialogOpen = false;
   let dismissJobId = '';
   let selectedCategoryIds: string[] = (data.jobs[0]?.categoryIds ?? []).filter((id) => data.categories.some((category) => category.id === id && !category.isBuiltin));
   let categoryOverrides: Record<string, string[]> = {};
@@ -388,14 +389,20 @@
     }
   }
 
-  async function deleteSearchPreset() {
-    if (!selectedPresetId || !window.confirm('Delete this saved search preset?')) return;
+  function deleteSearchPreset() {
+    if (!selectedPresetId) return;
+    deletePresetDialogOpen = true;
+  }
+
+  async function confirmDeleteSearchPreset() {
+    const deletedId = selectedPresetId;
+    if (!deletedId) return;
+    deletePresetDialogOpen = false;
     presetNotice = '';
     try {
-      const response = await fetch('/api/search-presets/' + encodeURIComponent(selectedPresetId), { method: 'DELETE' });
+      const response = await fetch('/api/search-presets/' + encodeURIComponent(deletedId), { method: 'DELETE' });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? 'Preset could not be deleted.');
-      const deletedId = selectedPresetId;
       await invalidateAll();
       selectedPresetId = data.presets.find((preset) => preset.id !== deletedId)?.id ?? '';
       presetNotice = 'Preset deleted.';
@@ -1036,6 +1043,15 @@
   <title>Jobs · Maxer</title>
   <meta name="description" content="Discover relevant jobs, review fit and requirements, and organize your search in Maxer." />
 </svelte:head>
+
+<Dialog bind:open={deletePresetDialogOpen} title="Delete saved search preset?" description="This permanently removes the saved filter preset. It does not delete jobs or change your search preferences.">
+  {#snippet footer()}
+    <div class="dialog-actions">
+      <button type="button" class="quiet-button" onclick={() => deletePresetDialogOpen = false}>Cancel</button>
+      <button type="button" class="danger-button" onclick={confirmDeleteSearchPreset}>Delete preset</button>
+    </div>
+  {/snippet}
+</Dialog>
 
 <Dialog bind:open={dismissDialogOpen} title="Dismiss this job?" description="This job will be hidden from your active results.">
   {#snippet footer()}

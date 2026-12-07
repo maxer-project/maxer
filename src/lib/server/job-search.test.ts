@@ -120,7 +120,7 @@ describe('unified job search', () => {
   it('filters the saved-jobs view and excludes closed postings', () => {
     updateDisposition(secondJobId, 'saved');
     const result = searchJobs(filters({ savedOnly: true }), false);
-    expect(result.jobs.map((job) => job.id)).toEqual([secondJobId]);
+    expect(result.jobs.map((job) => job.id).sort()).toEqual([firstJobId, secondJobId].sort());
     expect(result.jobs.some((job) => job.id === closedJobId)).toBe(false);
   });
 

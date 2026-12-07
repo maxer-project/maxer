@@ -1239,7 +1239,7 @@ main.content.standalone { padding-top: 32px; }
 #main-content .job-search-page { display: grid; gap: 18px; }
 #main-content .job-search-page > .ui-page-header { margin: 0; padding-bottom: 16px; border-bottom: 1px solid var(--mx-border); }
 #main-content .job-search-page .workspace-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 5px; border: 1px solid var(--mx-border); border-radius: 12px; background: var(--mx-surface); }
-#main-content .job-search-page .workspace-shortcuts a { min-height: 40px; padding: 6px 10px; border-radius: 8px; font-size: 11px; }
+#main-content .job-search-page .workspace-shortcuts a { min-height: 44px; padding: 6px 10px; border-radius: 8px; font-size: 11px; }
 #main-content .job-search-page .job-search-controls { display: grid; gap: 16px; border-radius: 14px; }
 #main-content .job-search-page .job-search-controls .search-toolbar-form { gap: 16px; padding: 0; }
 #main-content .job-search-page .job-search-controls .search-basic-grid { grid-template-columns: minmax(220px,1.8fr) minmax(180px,1.2fr) repeat(3,minmax(125px,.8fr)); gap: 12px; }

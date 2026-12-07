@@ -370,7 +370,8 @@ describe('application UI consistency', () => {
   });
 
   it('keeps compact route navigation and actions at the shared 44px target size', () => {
-    expect(homePage).toContain('.workspace-shortcuts a{display:inline-flex;align-items:center;gap:5px;min-height:44px;');
+    expect(homePage).toContain('class="workspace-shortcuts"');
+    expect(workspaceStyles).toContain('#main-content .job-search-page .workspace-shortcuts a { min-height: 44px;');
     expect(sessionsPage).toContain('.session-jump-links > a { display: inline-flex; min-height: 44px;');
     expect(coverLettersPage).toContain('.document-workflow-nav a { display: inline-flex; min-height: 44px;');
     expect(diagnosticsPage).toContain('.diagnostic-toolbar-status button { min-height: 44px;');
