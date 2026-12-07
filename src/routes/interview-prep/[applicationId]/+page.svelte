@@ -160,7 +160,8 @@
     description="Prepare evidence-backed answers and interview details for this application. Your notes and practice answers remain in your local workspace."
   >
     <svelte:fragment slot="actions">
-      <a class="secondary" href="/applications"><Icon name="arrow_back" size={16} />Applications</a>
+      <a class="secondary" href="/interview-prep"><Icon name="arrow_back" size={16} />Interview workspace</a>
+      <a class="quiet-button" href="/applications">Applications</a>
       {#if data.application.postingUrl}
         <a class="quiet-button" href={data.application.postingUrl} target="_blank" rel="noopener noreferrer">Original posting <Icon name="open_in_new" size={14} /></a>
       {/if}
