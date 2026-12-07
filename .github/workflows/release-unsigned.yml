@@ -200,15 +200,22 @@ jobs:
       - name: Run desktop helper tests
         run: npm run test:desktop
 
-      - name: Launch packaged desktop smoke test
+      - name: Launch packaged desktop smoke test (Linux)
+        if: runner.os == 'Linux'
         shell: bash
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1600x1200x24" npm run test:desktop:smoke
+
+      - name: Launch packaged desktop smoke test (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: npm run test:desktop:smoke
+
+      - name: Launch packaged desktop smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
         run: |
-          set -euo pipefail
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            xvfb-run --auto-servernum --server-args="-screen 0 1600x1200x24" npm run test:desktop:smoke
-          else
-            npm run test:desktop:smoke
-          fi
+          npm run test:desktop:smoke *>&1 | Tee-Object -FilePath desktop-smoke.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Assemble Windows portable ZIP and executable
         if: matrix.platform == 'windows-x64'
