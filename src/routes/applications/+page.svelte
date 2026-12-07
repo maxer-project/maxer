@@ -1224,8 +1224,8 @@
                 {#each applicationDecoration.badges as label}<span>{label}</span>{/each}
               </div>
             {/if}
-            {#if ['interview_requested', 'interview_scheduled'].includes(application.status)}
-              <a class="quiet-button interview-prep-link" href={'/interview-prep/' + encodeURIComponent(application.id)}><Icon name="forum" size={16} />Prepare for interview</a>
+            {#if !['rejected', 'withdrawn', 'closed'].includes(application.status)}
+              <a class="quiet-button interview-prep-link" href={'/interview-prep/' + encodeURIComponent(application.id)}><Icon name="forum" size={16} />Interview workspace</a>
             {/if}
             {#if application.status === 'offer'}
               <a class="quiet-button offer-evaluation-link" href={'/offer-evaluation/' + encodeURIComponent(application.id)}><Icon name="balance" size={16} />Evaluate offer</a>
