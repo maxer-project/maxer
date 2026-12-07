@@ -8,6 +8,7 @@ import { addManualJob, createApplication } from './jobs.js';
 import {
   buildInterviewQuestionSuggestions,
   getInterviewPreparationStudio,
+  listInterviewPreparationWorkspaces,
   InterviewPreparationError,
   parseInterviewPreparation,
   saveInterviewPreparation
@@ -182,6 +183,65 @@ describe('interview preparation', () => {
     });
     expect(reloaded.preparation.questionsToAsk).toContain('How is success measured in the first 90 days?');
     expect(reloaded.preparation.checklist.testedTravelOrTechnology).toBe(false);
+  });
+
+  it('summarizes open application workspaces and sorts upcoming interview rounds', () => {
+    const application = createApplicationWithInterviewRole();
+    const studio = getInterviewPreparationStudio(application.id);
+    const question = studio.questionSuggestions[0]!;
+    const scheduledAt = new Date(Date.now() + 2 * 86400000).toISOString();
+    saveInterviewPreparation(application.id, {
+      ...studio.preparation,
+      rounds: [{
+        ...studio.preparation.rounds[0]!,
+        id: 'round-hiring-manager',
+        name: 'Hiring manager',
+        scheduledAt,
+        format: 'video'
+      }],
+      answers: {
+        [question.id]: {
+          answer: 'I compared the receiving records and fixed the inventory discrepancy.',
+          practiced: true,
+          selfReview: { roleRelevance: 4, specificity: 5, clarity: 4, confidence: 4, notes: '' }
+        }
+      },
+      starStories: [{
+        id: 'story-inventory',
+        title: 'Inventory discrepancy',
+        situation: 'The delivery did not match the purchase order.',
+        task: 'Find the source of the discrepancy.',
+        action: 'Compared receiving records against the system.',
+        result: 'Corrected the record and documented the process.',
+        relatedRequirement: 'Inventory accuracy',
+        achievementId: null
+      }],
+      checklist: {
+        ...studio.preparation.checklist,
+        researchedEmployer: true,
+        preparedExamples: true
+      }
+    });
+
+    const rejected = createApplicationWithInterviewRole();
+    getDatabase().sqlite.prepare("UPDATE applications SET status = 'rejected' WHERE id = ?").run(rejected.id);
+    const workspaces = listInterviewPreparationWorkspaces(Date.now());
+    const summary = workspaces.find((item) => item.application.id === application.id);
+
+    expect(summary).toMatchObject({
+      application: { id: application.id, status: 'saved', title: 'Inventory Coordinator' },
+      nextRound: { id: 'round-hiring-manager', name: 'Hiring manager', scheduledAt, format: 'video' },
+      answeredCount: 1,
+      practicedCount: 1,
+      selfReviewedCount: 1,
+      completedStoryCount: 1,
+      checklistCompleted: 2,
+      checklistTotal: 7,
+      hasPreparation: true
+    });
+    expect(summary?.questionCount).toBeGreaterThan(0);
+    expect(workspaces.some((item) => item.application.id === rejected.id)).toBe(false);
+    expect(workspaces[0]?.application.id).toBe(application.id);
   });
 
   it('returns a not-found error rather than creating orphan preparation data', () => {
