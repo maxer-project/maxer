@@ -218,6 +218,7 @@
     description="A single view of application dates, interview rounds, offer deadlines, career tasks, goals, and your own events."
   >
     <svelte:fragment slot="actions">
+      <a class="secondary" href="/interview-prep"><Icon name="forum" size={16} />Interview workspace</a>
       <a class="secondary" href="/api/coming-up/calendar" aria-label="Export Coming Up calendar">
         <Icon name="calendar_month" size={16} />Export .ics
       </a>
