@@ -227,9 +227,9 @@ test('owner setup, job capture, application tracking, export, and permanent dele
   await page.goto('/__maxer-missing-route__');
   await expect(page.getByRole('heading', { name: 'This page could not be found.' })).toBeVisible();
   await page.getByRole('link', { name: 'Go to Jobs' }).click();
-  await expect(page.getByRole('heading', { name: 'Find your next job.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Discover jobs' })).toBeVisible();
   await page.locator('#jobs-manual-save > summary').click();
-  await expect(page.getByRole('heading', { name: 'Find your next job.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Discover jobs' })).toBeVisible();
 
   await page.getByLabel('Job title').fill('E2E Customer Support Associate');
   await page.getByLabel('Employer', { exact: true }).fill('E2E Test Employer');
@@ -285,7 +285,7 @@ test('owner setup, job capture, application tracking, export, and permanent dele
   await expect(page.getByLabel('Follow-up date and time')).toHaveValue('2026-11-20T10:30');
 
   await page.getByRole('link', { name: 'Find jobs', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Find your next job.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Discover jobs' })).toBeVisible();
   await page.getByRole('link', { name: 'Preferences', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
 
