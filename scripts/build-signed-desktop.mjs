@@ -81,7 +81,9 @@ try {
     '--',
     'electron-builder',
     '--config',
-    temporaryConfig
+    temporaryConfig,
+    '--publish',
+    'never'
   ]);
 } catch (error) {
   process.stderr.write((error instanceof Error ? error.message : String(error)) + '\n');
