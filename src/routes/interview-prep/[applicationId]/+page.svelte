@@ -12,23 +12,38 @@
   type Story = PageData['preparation']['starStories'][number];
   type ReviewField = 'roleRelevance' | 'specificity' | 'clarity' | 'confidence';
 
-  const initialPreparation = JSON.parse(JSON.stringify(data.preparation)) as PageData['preparation'];
-  let draft: PageData['preparation'] = {
-    ...initialPreparation,
-    answers: Object.fromEntries(data.questionSuggestions.map((question) => [
-      question.id,
-      initialPreparation.answers[question.id] ?? {
-        answer: '',
-        practiced: false,
-        selfReview: { roleRelevance: null, specificity: null, clarity: null, confidence: null, notes: '' }
-      }
-    ]))
-  };
+  function createDraft(
+    preparation: PageData['preparation'],
+    questions: PageData['questionSuggestions']
+  ): PageData['preparation'] {
+    const initial = JSON.parse(JSON.stringify(preparation)) as PageData['preparation'];
+    return {
+      ...initial,
+      answers: Object.fromEntries(questions.map((question) => [
+        question.id,
+        initial.answers[question.id] ?? {
+          answer: '',
+          practiced: false,
+          selfReview: { roleRelevance: null, specificity: null, clarity: null, confidence: null, notes: '' }
+        }
+      ]))
+    };
+  }
+  let activeApplicationId = data.application.id;
+  let draft = createDraft(data.preparation, data.questionSuggestions);
   let selectedAchievementId = '';
   let questionsToAskText = draft.questionsToAsk.join('\n');
   let saving = false;
   let errorMessage = '';
   let notice = '';
+  $: if (data.application.id !== activeApplicationId) {
+    activeApplicationId = data.application.id;
+    draft = createDraft(data.preparation, data.questionSuggestions);
+    selectedAchievementId = '';
+    questionsToAskText = draft.questionsToAsk.join('\n');
+    errorMessage = '';
+    notice = '';
+  }
 
   $: answeredCount = data.questionSuggestions.filter((item) => Boolean(draft.answers[item.id]?.answer.trim())).length;
   $: practicedCount = data.questionSuggestions.filter((item) => draft.answers[item.id]?.practiced === true).length;
