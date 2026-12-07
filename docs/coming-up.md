@@ -6,7 +6,7 @@ Coming Up is a local overview of dated work already recorded in Maxer. It combin
 
 Application follow-up dates continue to use the application workflow and its existing worker notifications. Interview dates come from the interview-preparation rounds attached to each application. Offer response deadlines come from the offer evaluation record; they are reference dates and do not send an employer response. Progress goals use their existing period boundaries and reminder configuration.
 
-Coming Up does not create parallel copies of those records. Changes to interview rounds, offer terms, application follow-ups, or progress goals remain in their existing feature.
+Coming Up does not create parallel copies of those records. Changes to interview rounds, offer terms, application follow-ups, or progress goals remain in their existing feature. The cross-application [Interview Workspace](interview-workspace.md) provides a consolidated view of open application preparation and upcoming interview rounds.
 
 ## Schedule career tasks and personal events
 
