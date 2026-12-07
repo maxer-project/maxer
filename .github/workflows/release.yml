@@ -480,7 +480,7 @@ jobs:
       - name: Write release asset usage notes
         working-directory: release-assets
         env:
-          RELEASE_MODE: ${{ inputs.release_mode }}
+          RELEASE_MODE: ${{ inputs.release_mode || 'signed' }}
         run: |
           set -euo pipefail
           {
