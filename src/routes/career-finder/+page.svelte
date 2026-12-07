@@ -574,7 +574,7 @@
         <section class="career-ranking-controls" aria-labelledby="career-ranking-heading">
           <div>
             <h3 id="career-ranking-heading">Control how Maxer ranks your suggestions</h3>
-            <p>Set each factor’s importance from Ignore to Top priority. Maxer converts your choices into relative weights; the selected factors are normalized automatically. A factor is left out when its source data is unavailable. These controls change Maxer’s recommendation order, not the official O*NET interest-fit bands.</p>
+            <p>Set each factor’s importance from Ignore to Top priority. Maxer converts your choices into relative weights; the selected factors are normalized automatically. A factor is left out when its source data is unavailable. These controls rank careers within each official O*NET fit band; they never change the underlying fit bands.</p>
           </div>
           <div class="career-ranking-list">
             {#each CAREER_RANKING_FACTORS as factor (factor.code)}
@@ -614,7 +614,7 @@
         <p>{assessment.answers.instrumentVersion === CAREER_ASSESSMENT_INSTRUMENT_VERSION ? 'Uses the verbatim 60-item O*NET Interest Profiler Short Form plus your selected Maxer ranking priorities. Official O*NET fit bands remain separate from the personalized recommendation score.' : 'This saved result was produced by an earlier Maxer RIASEC survey and is retained for history.'}</p>
         <p class="fine-print">Completed {new Date(assessment.createdAt).toLocaleString()}</p>
         {#if assessment.answers.instrumentVersion === CAREER_ASSESSMENT_INSTRUMENT_VERSION}
-          <p class="fine-print">Your ranking weights: {rankingWeightsText(assessment.answers)} · {assessment.answers.educationLevel.replaceAll('-', ' ')} · training: {assessment.answers.trainingCommitment.replaceAll('-', ' ')} · {assessment.answers.minimumAnnualPay > 0 ? formatPay(assessment.answers.minimumAnnualPay) + ' target pay' : 'No pay target'}. Your selected weights determine Maxer’s recommendation order; official O*NET fit labels remain unchanged.</p>
+          <p class="fine-print">Your ranking weights: {rankingWeightsText(assessment.answers)} · {assessment.answers.educationLevel.replaceAll('-', ' ')} · training: {assessment.answers.trainingCommitment.replaceAll('-', ' ')} · {assessment.answers.minimumAnnualPay > 0 ? formatPay(assessment.answers.minimumAnnualPay) + ' target pay' : 'No pay target'}. Careers are grouped from strongest to weakest official O*NET fit; your selected weights rank careers within each group.</p>
         {:else}
           <p class="fine-print">Earlier Maxer priority: {assessment.answers.priority?.replace('-', ' ') ?? 'not specified'}. This historical result uses the earlier Maxer scoring method; retake using the current assessment to apply personalized ranking weights.</p>
         {/if}
@@ -662,7 +662,7 @@
     <div class="career-match-section-heading">
       <div>
         <h3>Recommended career paths</h3>
-        <p class="fine-print">Results are ranked globally by your personalized score, with no more than ten suggestions from each O*NET Job Zone group to preserve variety. Negative interest correlations are labelled as a mismatch and appear only when another selected factor can also rank the occupation.</p>
+        <p class="fine-print">Results are ordered by official O*NET fit first: Best Fit, Great Fit, then Good Fit. Within each band, your personalized score determines the order. Interest mismatches and unavailable correlations appear after rated fit bands. Up to ten suggestions from each O*NET Job Zone group are included to preserve variety.</p>
       </div>
       <Badge>{assessment.matches.length} matches</Badge>
     </div>
@@ -710,7 +710,7 @@
     <Card padding="lg">
       <h3>How to interpret your matches</h3>
       <p>The O*NET Interest Profiler Short Form compares the shape of your six-area interest profile with O*NET occupation-interest profiles using Pearson correlation. Its published bands are Best Fit (r ≥ 0.729), Great Fit (0.608 ≤ r &lt; 0.729), and Good Fit (0 ≤ r &lt; 0.608). Negative correlations are not labelled as an O*NET fit. When you prioritize other factors, an occupation with a negative interest correlation can still appear, clearly marked as an interest mismatch.</p>
-      <p class="fine-print">Maxer combines your selected weights for interest similarity, pay, projected growth, annual openings, preparation-path fit, workplace values, task preferences, and resume-skill overlap into a separate 0–100 recommendation score. Missing data is excluded from the calculation rather than treated as a low score. Each result also shows evidence coverage: the share of your selected ranking weight backed by available data. A score with lower coverage relies on fewer of your selected factors. Resume-skill overlap compares only labels in your confirmed resume with O*NET transferable and software skill records; a skill not listed in the resume is not treated as proof that you lack it, and this score does not verify proficiency. Task preferences are text-similarity signals from your explicit reactions to real O*NET tasks, not job-satisfaction predictions. Changing your weights changes the recommendation order, never the underlying O*NET correlation or fit band. The education-path estimate is a heuristic. Any work-value comparison uses archived O*NET data from 2008–2020. BLS wages and projections are national occupation-level estimates, not starting pay or guaranteed outcomes.</p>
+      <p class="fine-print">Maxer combines your selected weights for interest similarity, pay, projected growth, annual openings, preparation-path fit, workplace values, task preferences, and resume-skill overlap into a separate 0–100 recommendation score. Missing data is excluded from the calculation rather than treated as a low score. Each result also shows evidence coverage: the share of your selected ranking weight backed by available data. A score with lower coverage relies on fewer of your selected factors. Resume-skill overlap compares only labels in your confirmed resume with O*NET transferable and software skill records; a skill not listed in the resume is not treated as proof that you lack it, and this score does not verify proficiency. Task preferences are text-similarity signals from your explicit reactions to real O*NET tasks, not job-satisfaction predictions. Changing your weights reorders careers within each official fit band, never the underlying O*NET correlation or fit band. The education-path estimate is a heuristic. Any work-value comparison uses archived O*NET data from 2008–2020. BLS wages and projections are national occupation-level estimates, not starting pay or guaranteed outcomes.</p>
     </Card>
   {:else}
     <div class="career-intro-grid">
