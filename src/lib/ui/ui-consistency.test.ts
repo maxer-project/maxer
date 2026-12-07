@@ -578,6 +578,23 @@ describe('application UI consistency', () => {
     expect(pluginsPage).toContain('font:12px/1.55 ui-monospace,monospace;');
   });
 
+  it('organizes Find My Career around its complete exploration workflow', () => {
+    expect(careerFinderPage).toContain('class="career-hero"');
+    expect(careerFinderPage).toContain('class="career-section-nav"');
+    expect(careerFinderPage.indexOf('id="career-assessment"')).toBeLessThan(careerFinderPage.indexOf('id="career-describe"'));
+    expect(careerFinderPage.indexOf('id="career-describe"')).toBeLessThan(careerFinderPage.indexOf('id="career-catalog"'));
+    expect(careerFinderPage.indexOf('id="career-catalog"')).toBeLessThan(careerFinderPage.indexOf('id="career-comparison"'));
+    expect(careerFinderPage.indexOf('id="career-comparison"')).toBeLessThan(careerFinderPage.indexOf('id="career-history"'));
+    expect(careerFinderPage).toContain('Resume unfinished assessment');
+    expect(careerFinderPage).toContain('replaceAssessmentDraftDialogOpen');
+    expect(careerFinderPage).toContain('Discard draft and continue');
+    expect(careerFinderPage).toContain("aria-label={'Save ' + match.title + ' to career comparison'}");
+    expect(careerFinderPage).not.toContain('<a class="career-match-card"');
+    expect(workspaceStyles).toContain('#main-content .career-finder-page .career-section-nav');
+    expect(workspaceStyles).toContain('#main-content .career-finder-page .career-match-actions');
+    expect(workspaceStyles).toContain('@media (max-width: 760px)');
+  });
+
 
   it('makes pagination boundaries genuinely disabled and keeps page jumps client-side', () => {
     expect(jobPagination).toContain("import { goto } from '$app/navigation';");

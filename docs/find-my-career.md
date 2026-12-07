@@ -19,3 +19,11 @@ The O*NET Interest Profiler Short Form is sponsored by the U.S. Department of La
 O*NET 31.0 occupation, interest, Job Zone, transferable-skill, software-skill, and task data is imported locally by the background worker; source profiles link to [O*NET OnLine](https://www.onetonline.org/). Wage, education, and projected openings data use the [Bureau of Labor Statistics occupational projections](https://www.bls.gov/emp/tables/occupational-projections-and-characteristics.htm).
 
 Career guides combine O*NET occupation descriptions, tasks, and related careers with BLS typical entry education, related work experience, on-the-job training, national median wages, projected employment growth, and average annual openings. The training return estimator asks the user to provide a real program cost and current gross income; it does not invent tuition estimates or promise a salary outcome. Its simplified calculation assumes immediate attainment of the occupation's national median wage and does not include taxes, borrowing costs, time out of work, or employment risk.
+
+## Find My Career page workflow
+
+The workspace is ordered around the user's next action: assessment and saved results, describe-mode matching, the searchable occupation library, career comparison, and assessment history. The section navigation links directly to each area. Career assessment results provide direct actions to open a career guide, search current openings, or save an occupation to the comparison list.
+
+An unfinished assessment is held only in the current page session. Exiting to the workspace keeps the answers available while the page remains loaded; reloading or leaving the page discards the incomplete answers. Starting or editing a different assessment requires explicit confirmation before replacing an unfinished draft. Only a completed submission is added to assessment history. The progress indicator measures the 60 required interest responses plus six separate Maxer work-value responses.
+
+Assessment history, official O*NET fit ordering, personalized ranking weights, local description matching, occupation filters, and the 12-career comparison limit retain their existing behavior. The presentation does not alter O*NET correlations, fit bands, or the personalized weighted scoring method.
