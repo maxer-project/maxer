@@ -97,7 +97,7 @@ A valid signature does not guarantee that SmartScreen warnings disappear immedia
 
 ## Repository setup
 
-The guarded local command is `npm run desktop:dist:release`. It requires signing material for Windows and macOS builds and deliberately fails before building if required values are missing. The ordinary `npm run desktop:dist` command remains available for unsigned development/test packages.
+The guarded local command is `npm run desktop:dist:release`. It requires signing material for Windows and macOS builds and deliberately fails before building if required values are missing. The ordinary `npm run desktop:dist` command remains available for unsigned development/test packages and is used by the unsigned prerelease workflow.
 
 The release workflow reads these GitHub Actions secrets:
 
@@ -124,7 +124,11 @@ The release workflow reads these GitHub Actions repository/environment variables
 
 On macOS, the workflow maps `MAC_CSC_LINK` and `MAC_CSC_KEY_PASSWORD` to electron-builder's `CSC_LINK` and `CSC_KEY_PASSWORD`. It sets `mac.notarize=true` and `mac.forceCodeSigning=true`. On Windows, it provides the Azure values to the v26 `win.azureSignOptions` configuration and sets `win.forceCodeSigning=true`. The script does not print secret values.
 
-The stable release workflow publishes native Windows, macOS, and Linux installers. It currently retains only the Linux portable archive; Windows and macOS portable archives are excluded from stable assets because their separate sidecar-runtime signing/notarization policy is not yet implemented. The portable cross-build scripts remain available for maintainer testing but should not be represented as signed stable distributions.
+The signed release workflow publishes native Windows, macOS, and Linux installers. It also publishes complete Electron portable bundles (`.zip` for Windows/macOS and `.tar.gz` for Linux) and the matching main executable from each bundle. The main executable is not self-contained; it requires the adjacent resources/runtime directory from the portable archive.
+
+The separate **Build unsigned Maxer prereleases** workflow builds the same native targets without Authenticode or Developer ID signing/notarization. It is deliberately limited to SemVer prerelease tags, requires an explicit unsigned-release acknowledgement, publishes a visible unsigned notice, and never marks the release as latest. Windows may display SmartScreen/unknown-publisher warnings; macOS Gatekeeper may warn or block launch. These packages are for evaluation only and do not satisfy stable-release signing requirements. The signed and unsigned workflows are manually dispatched to prevent a tag created for an unsigned prerelease from also starting the signed workflow.
+
+The older portable cross-build scripts remain available for maintainer testing; their output is not a substitute for the native per-platform portable app bundles produced by the release workflows.
 
 ## CI release policy
 
