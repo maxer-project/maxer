@@ -21,6 +21,14 @@
   let authError = '';
   let working = false;
   let notice = '';
+  let lastSearchRun: {
+    sourceCount: number;
+    successfulSourceCount: number;
+    failedSourceCount: number;
+    uniqueResultCount: number;
+    status: string;
+    sourceResults: Array<{ sourceName: string; status: 'success' | 'failed'; error: string | null }>;
+  } | null = null;
   let shareDialogOpen = false;
   let shareUrl = '';
   let shareCopyNotice = '';
@@ -335,7 +343,8 @@
             query: filterQuery, location: filterLocation, employmentType: filterEmploymentType,
             workArrangement: filterWorkArrangement, sourceId: filterSourceId,
             postedWithinDays: filterPostedDays ? Number(filterPostedDays) : null,
-            sort: filterSort, pageSize: Number(filterPageSize), minScore: Number(filterMinScore), hasDescription: filterDescription === '1', categoryIds: filterCategoryIds
+            sort: filterSort, pageSize: Number(filterPageSize), minScore: Number(filterMinScore), hasDescription: filterDescription === '1', categoryIds: filterCategoryIds,
+            savedOnly: data.searchFilters.savedOnly === true
           }
         })
       });
@@ -371,10 +380,27 @@
       if (typeof filters.pageSize === 'number') params.set('pageSize', String(filters.pageSize));
       if (typeof filters.minScore === 'number' && filters.minScore > 0) params.set('score', String(filters.minScore));
       if (filters.hasDescription === true) params.set('description', '1');
+      if (filters.savedOnly === true) params.set('saved', '1');
       if (Array.isArray(filters.categoryIds)) for (const id of filters.categoryIds) if (typeof id === 'string') params.append('category', id);
       location.assign(params.size ? '/?' + params.toString() : '/');
     } catch (error) {
       presetNotice = error instanceof Error ? error.message : 'Preset could not be loaded.';
+    }
+  }
+
+  async function deleteSearchPreset() {
+    if (!selectedPresetId || !window.confirm('Delete this saved search preset?')) return;
+    presetNotice = '';
+    try {
+      const response = await fetch('/api/search-presets/' + encodeURIComponent(selectedPresetId), { method: 'DELETE' });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? 'Preset could not be deleted.');
+      const deletedId = selectedPresetId;
+      await invalidateAll();
+      selectedPresetId = data.presets.find((preset) => preset.id !== deletedId)?.id ?? '';
+      presetNotice = 'Preset deleted.';
+    } catch (error) {
+      presetNotice = error instanceof Error ? error.message : 'Preset could not be deleted.';
     }
   }
 
@@ -761,7 +787,8 @@
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           searchQuery: filterQuery,
-          locationLabel: filterLocation || data.preferences?.locationLabel || ''
+          locationLabel: filterLocation,
+          ...(filterSourceId ? { sourceIds: [filterSourceId] } : {})
         })
       });
       const result = await response.json() as {
@@ -775,6 +802,7 @@
         error?: string;
       };
       if (!response.ok) throw new Error(result.error ?? 'Search failed.');
+      lastSearchRun = result;
       if (result.sourceCount === 0) {
         notice = data.sources.length === 0
           ? 'No job sources are configured yet. Add supported employer boards or enable a public feed.'
@@ -874,9 +902,9 @@
     }
   }
 
-  function paginationHref(page: number): string {
+  function searchHref(overrides: Partial<PageData['searchFilters']> = {}): string {
+    const filters = { ...data.searchFilters, ...overrides };
     const params = new URLSearchParams();
-    const filters = data.searchFilters;
     if (filters.query) params.set('q', filters.query);
     if (filters.location) params.set('location', filters.location);
     if (filters.employmentType) params.set('type', filters.employmentType);
@@ -886,18 +914,29 @@
     if (filters.sort !== 'relevance') params.set('sort', filters.sort);
     if (filters.minScore && filters.minScore > 0) params.set('score', String(filters.minScore));
     if (filters.hasDescription) params.set('description', '1');
+    if (filters.savedOnly) params.set('saved', '1');
     for (const categoryId of filters.categoryIds ?? []) params.append('category', categoryId);
-    params.set('page', String(page));
-    params.set('pageSize', String(filters.pageSize));
-    return '/?' + params.toString() + '#job-results';
+    if (filters.page > 1) params.set('page', String(filters.page));
+    if (filters.pageSize !== 10) params.set('pageSize', String(filters.pageSize));
+    return params.size ? '/?' + params.toString() : '/';
+  }
+
+  function paginationHref(page: number): string {
+    return searchHref({ page }) + '#job-results';
   }
 
   async function setDisposition(id: string, state: 'saved' | 'hidden' | 'seen') {
-    const response = await fetch('/api/jobs/' + id + '/disposition', {
-      method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ state })
-    });
-    if (response.ok) await invalidateAll();
-    else notice = 'Could not update this job.';
+    try {
+      const response = await fetch('/api/jobs/' + id + '/disposition', {
+        method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ state })
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? 'Could not update this job.');
+      notice = state === 'saved' ? 'Job saved.' : state === 'hidden' ? 'Job dismissed.' : 'Job restored.';
+      await invalidateAll();
+    } catch (error) {
+      notice = error instanceof Error ? error.message : 'Could not update this job.';
+    }
   }
 
   function confirmDismissJob() {
@@ -1047,14 +1086,14 @@
   </main>
 {:else}
   <div class="app-shell">
-      <main class="content">
+      <main class="content job-search-page">
       <PageHeader
-        title="Find your next job."
-        description="Relevant openings, ranked transparently. Review matches, compare details, and prepare applications without losing control of submission."
+        title="Discover jobs"
+        description="Search your collected opportunities, compare evidence-based fit, and move promising roles into a deliberate application workflow."
       >
         <svelte:fragment slot="actions">
           <button class="primary" type="button" onclick={runSearch} disabled={working}>
-            <Icon name="search" size={17} />{working ? 'Searching…' : 'Run search'}
+            <Icon name="travel_explore" size={17} />{working ? 'Searching sources…' : 'Search sources'}
           </button>
           <a class="quiet-button" href="/needs-you">Needs you</a>
         </svelte:fragment>
@@ -1068,12 +1107,22 @@
         <Badge>{activeSearchFilterCount} active {activeSearchFilterCount === 1 ? 'filter' : 'filters'}</Badge>
       </nav>
       {#if notice}<p class="notice" role="status">{notice}</p>{/if}
-      <section class="panel" id="search-filters">
+      {#if lastSearchRun}
+        <details class="search-run-report">
+          <summary><strong>Last source refresh</strong><span>{lastSearchRun.uniqueResultCount.toLocaleString()} unique postings · {lastSearchRun.successfulSourceCount}/{lastSearchRun.sourceCount} sources successful</span></summary>
+          <div class="search-run-report-list">
+            {#each lastSearchRun.sourceResults as source}
+              <div><span>{source.sourceName}</span><strong class:search-run-failed={source.status === 'failed'}>{source.status === 'success' ? 'Updated' : 'Failed'}</strong></div>
+            {/each}
+          </div>
+        </details>
+      {/if}
+      <section class="panel job-search-controls" id="search-filters">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">UNIFIED JOB SEARCH</p>
-            <h2>Search and filter every connected source</h2>
-            <p class="muted">Search results from enabled supported sources are combined into one list. Filters and sorting apply consistently across providers. Best-match ranking prioritizes title phrases, then title terms, employer names, and description matches.</p>
+            <p class="eyebrow">SEARCH YOUR JOB LIBRARY</p>
+            <h2>Find roles across your collected postings</h2>
+            <p class="muted">Filters search jobs already stored in Maxer, including connected feeds, imports, and manual entries. Use <strong>Search sources</strong> to refresh approved feeds; applying filters does not contact external providers.</p>
           </div>
         </div>
         <form method="GET" action="/" class="search-toolbar-form">
@@ -1082,7 +1131,7 @@
               <input id="search-query" name="q" bind:value={filterQuery} maxlength="120" placeholder="Customer service, IT support, warehouse…" />
             </label>
             <label for="search-location">Search area
-              <input id="search-location" name="location" bind:value={filterLocation} maxlength="100" placeholder={data.preferences?.locationLabel ?? 'City, state or ZIP'} />
+              <input id="search-location" name="location" bind:value={filterLocation} maxlength="100" placeholder={data.preferences?.locationLabel ? 'Default: ' + data.preferences.locationLabel + ' · leave blank for any location' : 'City, state or ZIP · leave blank for any location'} />
             </label>
             <label for="search-type">Job type
               <select id="search-type" name="type" bind:value={filterEmploymentType}>
@@ -1140,8 +1189,9 @@
             </div>
           </DisclosureSection>
           <input type="hidden" name="page" value="1" />
+          {#if data.searchFilters.savedOnly}<input type="hidden" name="saved" value="1" />{/if}
           <div class="search-toolbar-actions">
-            <button class="secondary" type="submit">Apply filters</button>
+            <button class="primary" type="submit"><Icon name="tune" size={16} />Apply filters</button>
             <a class="text-link" href="/">Clear all</a>
 
           </div>
@@ -1160,10 +1210,11 @@
                 <label>Load a saved preset
                   <select bind:value={selectedPresetId}>{#each data.presets as preset}<option value={preset.id}>{preset.name}</option>{/each}</select>
                 </label>
-                <div class="job-actions"><button class="secondary" type="button" onclick={loadSearchPreset} disabled={!selectedPresetId}>Load preset</button></div>
+                <div class="job-actions"><button class="secondary" type="button" onclick={loadSearchPreset} disabled={!selectedPresetId}>Load preset</button><button class="quiet-button" type="button" onclick={deleteSearchPreset} disabled={!selectedPresetId}>Delete</button></div>
               </div>
             {/if}
           </div>
+          <p class="fine-print">Presets save search filters only. They do not change your profile, matching preferences, or source permissions.</p>
           {#if presetNotice}<p class="fine-print" role="status">{presetNotice}</p>{/if}
         </DisclosureSection>
 
@@ -1178,7 +1229,7 @@
         </div>
       </section>
 </DisclosureSection>
-      <section class="metrics" id="workspace-metrics" aria-label="Job search workspace metrics">
+      <section class="metrics job-search-metrics" id="workspace-metrics" aria-label="Job search workspace metrics">
         <article><span>Configured sources</span><strong>{data.searchSources.length}</strong></article>
         <article><span>Postings retrieved</span><strong>{data.matchSummary.totalPostings.toLocaleString()}</strong></article>
         <article><span>Eligible matches</span><strong>{data.matchSummary.matchedPostings.toLocaleString()}</strong></article>
@@ -1212,12 +1263,13 @@
           </div>
         </details>
       {/if}
-      <section class="section job-results-section">
+      <section class="section job-results-section" id="job-results-section">
         <div class="section-heading">
-          <div><p class="eyebrow">MATCHED OPENINGS</p><h2 id="job-results">Job results</h2><p class="muted">{data.searchResults.total.toLocaleString()} matching jobs · sorted by {data.searchFilters.sort === 'relevance' ? 'best match' : data.searchFilters.sort.replace('_', ' ')}</p></div>
+          <div><p class="eyebrow">YOUR JOB LIBRARY</p><h2 id="job-results">{data.searchFilters.savedOnly ? 'Saved jobs' : 'Search results'}</h2><p class="muted">{data.searchResults.total.toLocaleString()} {data.searchFilters.savedOnly ? 'saved' : 'matching'} openings · sorted by {data.searchFilters.sort === 'relevance' ? 'best match' : data.searchFilters.sort.replace('_', ' ')}</p></div>
           <a href="/applications">View applications</a>
         </div>
-        {#if data.searchFilters.query || data.searchFilters.location || data.searchFilters.employmentType || data.searchFilters.workArrangement || data.searchFilters.postedWithinDays || data.searchFilters.minScore || data.searchFilters.hasDescription || data.searchFilters.sourceId}
+        <nav class="job-result-views" aria-label="Job result views"><a href={searchHref({ savedOnly: false, page: 1 })} class:active={!data.searchFilters.savedOnly} aria-current={!data.searchFilters.savedOnly ? 'page' : undefined}>All jobs</a><a href={searchHref({ savedOnly: true, page: 1 })} class:active={data.searchFilters.savedOnly} aria-current={data.searchFilters.savedOnly ? 'page' : undefined}>Saved jobs</a></nav>
+        {#if data.searchFilters.query || data.searchFilters.location || data.searchFilters.employmentType || data.searchFilters.workArrangement || data.searchFilters.postedWithinDays || data.searchFilters.minScore || data.searchFilters.hasDescription || data.searchFilters.sourceId || data.searchFilters.categoryIds?.length || data.searchFilters.savedOnly}
           <div class="active-filter-row" aria-label="Active search filters">
             {#if data.searchFilters.query}<span class="active-filter-chip">Keywords: {data.searchFilters.query}</span>{/if}
             {#if data.searchFilters.location}<span class="active-filter-chip">Location: {data.searchFilters.location}</span>{/if}
@@ -1225,7 +1277,13 @@
             {#if data.searchFilters.workArrangement}<span class="active-filter-chip">{data.searchFilters.workArrangement}</span>{/if}
             {#if data.searchFilters.postedWithinDays}<span class="active-filter-chip">Past {data.searchFilters.postedWithinDays} days</span>{/if}
             {#if data.searchFilters.minScore}<span class="active-filter-chip">{data.searchFilters.minScore}+ match</span>{/if}
-            {#if data.searchFilters.hasDescription}<span class="active-filter-chip">Description required</span>{/if}
+            {#if data.searchFilters.hasDescription}<a class="active-filter-chip" href={searchHref({ hasDescription: false, page: 1 })}>Description required <Icon name="close" size={13} /></a>{/if}
+            {#if data.searchFilters.sourceId}<a class="active-filter-chip" href={searchHref({ sourceId: '', page: 1 })}>Source: {data.searchSources.find((source) => source.id === data.searchFilters.sourceId)?.displayName ?? 'Selected'} <Icon name="close" size={13} /></a>{/if}
+            {#each data.searchFilters.categoryIds ?? [] as categoryId}
+              {@const category = data.categories.find((item) => item.id === categoryId)}
+              {#if category}<a class="active-filter-chip" href={searchHref({ categoryIds: (data.searchFilters.categoryIds ?? []).filter((id) => id !== categoryId), page: 1 })}>{category.name} <Icon name="close" size={13} /></a>{/if}
+            {/each}
+            {#if data.searchFilters.savedOnly}<span class="active-filter-chip">Saved only</span>{/if}
             <a class="text-link" href="/">Clear filters</a>
           </div>
         {/if}
@@ -1346,11 +1404,16 @@
             {/if}
         <div class="job-browser">
           <aside class="job-browser-list" aria-label="Job search results">
+            <p class="job-keyboard-hint">Keyboard: <kbd>J</kbd>/<kbd>K</kbd> next/previous · <kbd>S</kbd> save · <kbd>H</kbd> dismiss · <kbd>A</kbd> prepare</p>
             {#if data.jobs.length === 0}
               <div class="empty-state">
-                {#if data.matchSummary.totalPostings === 0}
-                  <h3>No jobs retrieved yet</h3>
-                  <p>Search enabled sources to collect postings, or configure employer boards and public feeds.</p>
+                {#if data.searchFilters.savedOnly}
+                  <h3>No saved jobs match this search</h3>
+                  <p>Save an opening from the All jobs view, or clear the current filters to see every saved role.</p>
+                  <a class="text-link" href={searchHref({ savedOnly: true, query: '', location: '', employmentType: '', workArrangement: '', sourceId: '', postedWithinDays: null, minScore: 0, hasDescription: false, categoryIds: [], page: 1 })}>Show all saved jobs</a>
+                {:else if data.matchSummary.totalPostings === 0}
+                  <h3>No jobs collected yet</h3>
+                  <p>Refresh approved sources, import saved postings, or configure an employer board to start building your job library.</p>
                   <a class="text-link" href="/sources">Configure job sources</a>
                 {:else}
                   <h3>No jobs match these filters</h3>
