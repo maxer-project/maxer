@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: Existing package version tag to publish (for example v0.1.0-beta.2)
+        description: Package version tag to create and publish (for example v0.1.0-beta.2)
         required: true
         type: string
       confirm_unsigned:
@@ -36,6 +36,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "Run this workflow from the main branch."
+            exit 1
+          fi
           if [[ "$CONFIRM_UNSIGNED" != "true" ]]; then
             echo "Unsigned distribution was not explicitly confirmed."
             exit 1
