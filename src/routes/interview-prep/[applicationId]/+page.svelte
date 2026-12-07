@@ -188,7 +188,7 @@
       <div>
         <p class="eyebrow">01 · SCHEDULING</p>
         <h2 id="interview-logistics-title">Interview rounds and logistics</h2>
-        <p>Record confirmed details from the employer. A date entered here does not create a reminder or change the application follow-up date.</p>
+        <p>Record details confirmed by the employer. Scheduled rounds appear in Coming Up and the calendar export; the Maxer worker can send a local reminder within 24 hours. This does not change the application follow-up date.</p>
       </div>
       <Badge>{draft.rounds.length} round(s)</Badge>
     </div>
