@@ -82,7 +82,6 @@ export interface InterviewWorkspaceSummary {
     title: string;
     employerName: string;
     locationText: string | null;
-    descriptionText: string | null;
     postingUrl: string | null;
   };
   rounds: InterviewRound[];
@@ -388,6 +387,7 @@ export function listInterviewPreparationWorkspaces(nowMs = Date.now(), limit = 2
     title: string;
     employerName: string;
     locationText: string | null;
+    descriptionText: string | null;
     postingUrl: string | null;
   }>;
 
