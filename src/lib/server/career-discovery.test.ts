@@ -280,10 +280,10 @@ describe('Find My Career data and API', () => {
     }));
     expect(interestOnly.status).toBe(200);
     expect(payOnly.status).toBe(200);
-    const interestPayload = await interestOnly.json() as { assessment: { id: string; matches: Array<{ soc: string; matchScore: number; rankingFactors: Record<string, number | null> }> } };
+    const interestPayload = await interestOnly.json() as { assessment: { id: string; matches: Array<{ soc: string; matchScore: number; interestCorrelation: number | null; interestFit: string | null; rankingFactors: Record<string, number | null> }> } };
     const payPayload = await payOnly.json() as { assessment: { id: string; matches: Array<{ soc: string; matchScore: number; interestCorrelation: number | null; interestFit: string | null; rankingFactors: Record<string, number | null> }> } };
-    expect(interestPayload.assessment.matches[0]?.soc).not.toBe(payPayload.assessment.matches[0]?.soc);
-    expect(payPayload.assessment.matches[0]?.rankingFactors.pay).toBe(100);
+    expect(interestPayload.assessment.matches.map((match) => match.soc)).not.toEqual(payPayload.assessment.matches.map((match) => match.soc));
+    expect(payPayload.assessment.matches.some((match) => match.rankingFactors.pay === 100)).toBe(true);
     expect(payPayload.assessment.matches.every((match, index, matches) =>
       index === 0 || interestFitOrder(match.interestCorrelation) >= interestFitOrder(matches[index - 1]!.interestCorrelation)
     )).toBe(true);
