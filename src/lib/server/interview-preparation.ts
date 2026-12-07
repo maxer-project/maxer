@@ -74,6 +74,28 @@ export interface InterviewQuestionSuggestion {
   source: string;
 }
 
+export interface InterviewWorkspaceSummary {
+  application: {
+    id: string;
+    status: string;
+    updatedAt: string;
+    title: string;
+    employerName: string;
+    locationText: string | null;
+    postingUrl: string | null;
+  };
+  rounds: InterviewRound[];
+  nextRound: InterviewRound | null;
+  questionCount: number;
+  answeredCount: number;
+  practicedCount: number;
+  selfReviewedCount: number;
+  completedStoryCount: number;
+  checklistCompleted: number;
+  checklistTotal: number;
+  hasPreparation: boolean;
+}
+
 export interface InterviewPreparationStudio {
   application: {
     id: string;
@@ -343,6 +365,87 @@ function parseRequirementMatches(value: string | null): Array<{ requirement: str
   } catch {
     return [];
   }
+}
+
+export function listInterviewPreparationWorkspaces(nowMs = Date.now(), limit = 250): InterviewWorkspaceSummary[] {
+  const safeLimit = Math.max(1, Math.min(500, Math.floor(limit)));
+  const rows = getDatabase().sqlite.prepare([
+    'SELECT a.id, a.status, a.updated_at AS updatedAt, a.interview_preparation_json AS preparationJson,',
+    'j.title, j.employer_name AS employerName, j.location_text AS locationText,',
+    "COALESCE(NULLIF(j.manual_url, ''),",
+    "(SELECT NULLIF(r.source_url, '') FROM job_source_records r WHERE r.job_posting_id = j.id ORDER BY r.retrieved_at DESC, r.id DESC LIMIT 1),",
+    "(SELECT NULLIF(r.source_url, '') FROM custom_feed_job_records r WHERE r.job_posting_id = j.id ORDER BY r.retrieved_at DESC, r.id DESC LIMIT 1)) AS postingUrl",
+    'FROM applications a JOIN job_postings j ON j.id = a.job_posting_id',
+    "WHERE a.status NOT IN ('rejected', 'withdrawn', 'closed')",
+    'ORDER BY a.updated_at DESC LIMIT ?'
+  ].join('\\n')).all(safeLimit) as Array<{
+    id: string;
+    status: string;
+    updatedAt: string;
+    preparationJson: string | null;
+    title: string;
+    employerName: string;
+    locationText: string | null;
+    postingUrl: string | null;
+  }>;
+
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const summaries = rows.map((row): InterviewWorkspaceSummary => {
+    const preparation = parseInterviewPreparation(row.preparationJson);
+    const questionSuggestions = buildInterviewQuestionSuggestions(row);
+    const completedAnswers = questionSuggestions.filter((question) =>
+      Boolean(preparation.answers[question.id]?.answer.trim())
+    );
+    const practicedAnswers = questionSuggestions.filter((question) =>
+      preparation.answers[question.id]?.practiced === true
+    );
+    const reviewedAnswers = questionSuggestions.filter((question) => {
+      const review = preparation.answers[question.id]?.selfReview;
+      return Boolean(review && [review.roleRelevance, review.specificity, review.clarity, review.confidence]
+        .every((rating) => rating !== null));
+    });
+    const completedStories = preparation.starStories.filter((story) =>
+      Boolean(story.situation.trim() && story.task.trim() && story.action.trim() && story.result.trim())
+    );
+    const checklistCompleted = Object.values(preparation.checklist).filter(Boolean).length;
+    const rounds = preparation.rounds.toSorted((left, right) =>
+      (left.scheduledAt ? Date.parse(left.scheduledAt) : Number.POSITIVE_INFINITY) -
+      (right.scheduledAt ? Date.parse(right.scheduledAt) : Number.POSITIVE_INFINITY)
+    );
+    const nextRound = rounds.find((round) => round.scheduledAt && Date.parse(round.scheduledAt) >= now) ?? null;
+    const hasPreparation = completedAnswers.length > 0 || preparation.starStories.length > 0 ||
+      preparation.questionsToAsk.length > 0 || checklistCompleted > 0 || Boolean(preparation.notes.trim()) ||
+      Object.values(preparation.debrief).some((value) => Boolean(value.trim()));
+    return {
+      application: {
+        id: row.id,
+        status: row.status,
+        updatedAt: row.updatedAt,
+        title: row.title,
+        employerName: row.employerName,
+        locationText: row.locationText,
+        postingUrl: row.postingUrl
+      },
+      rounds,
+      nextRound,
+      questionCount: questionSuggestions.length,
+      answeredCount: completedAnswers.length,
+      practicedCount: practicedAnswers.length,
+      selfReviewedCount: reviewedAnswers.length,
+      completedStoryCount: completedStories.length,
+      checklistCompleted,
+      checklistTotal: Object.keys(EMPTY_INTERVIEW_CHECKLIST).length,
+      hasPreparation
+    };
+  });
+
+  return summaries.toSorted((left, right) => {
+    const leftNext = left.nextRound?.scheduledAt ? Date.parse(left.nextRound.scheduledAt) : Number.POSITIVE_INFINITY;
+    const rightNext = right.nextRound?.scheduledAt ? Date.parse(right.nextRound.scheduledAt) : Number.POSITIVE_INFINITY;
+    return leftNext - rightNext ||
+      Number(right.application.status === 'interview_scheduled') - Number(left.application.status === 'interview_scheduled') ||
+      Date.parse(right.application.updatedAt) - Date.parse(left.application.updatedAt);
+  });
 }
 
 export function getInterviewPreparationStudio(applicationId: string): InterviewPreparationStudio {
