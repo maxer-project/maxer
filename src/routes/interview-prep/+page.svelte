@@ -21,8 +21,8 @@
     ['interview_requested', 'interview_scheduled'].includes(item.application.status)
   ).length;
   $: preparingCount = data.workspaces.filter((item) => item.hasPreparation).length;
-  $: preparedCount = data.workspaces.filter((item) =>
-    item.checklistCompleted === item.checklistTotal && item.checklistTotal > 0 && item.answeredCount > 0
+  $: checklistCompleteCount = data.workspaces.filter((item) =>
+    item.checklistCompleted === item.checklistTotal && item.checklistTotal > 0
   ).length;
   $: filteredWorkspaces = data.workspaces.filter((item) => {
     const query = search.trim().toLocaleLowerCase('en-US');
@@ -72,7 +72,7 @@
     <article class="metric-card"><span>Open applications</span><strong>{data.workspaces.length}</strong><small>Available to prepare</small></article>
     <article class="metric-card"><span>Interview stage</span><strong>{interviewStageCount}</strong><small>Requested or scheduled</small></article>
     <article class="metric-card"><span>Preparation started</span><strong>{preparingCount}</strong><small>Saved work in the studio</small></article>
-    <article class="metric-card"><span>Preparation complete</span><strong>{preparedCount}</strong><small>Checklist and answer draft started</small></article>
+    <article class="metric-card"><span>Checklist complete</span><strong>{checklistCompleteCount}</strong><small>All preparation checks marked</small></article>
   </section>
 
   {#if upcomingRounds.length}
@@ -149,6 +149,7 @@
               <div><span>Answers drafted</span><strong>{item.answeredCount}/{item.questionCount}</strong><small>{item.practicedCount} practiced · {item.selfReviewedCount} self-reviewed</small></div>
               <div><span>Complete STAR stories</span><strong>{item.completedStoryCount}</strong><small>Evidence-backed examples</small></div>
               <div><span>Interview rounds</span><strong>{item.rounds.length}</strong><small>{item.rounds.filter((round) => Boolean(round.scheduledAt)).length} with dates</small></div>
+              <div><span>Questions to ask</span><strong>{item.questionsToAskCount}</strong><small>Employer questions prepared</small></div>
             </div>
             <div class="interview-workspace-card-footer">
               <span>Updated {new Date(item.application.updatedAt).toLocaleDateString()}</span>
@@ -203,7 +204,7 @@
   .interview-workspace-next-round strong { font-size: .84rem; }
   .interview-workspace-next-round small { color: var(--mx-muted); font-size: .76rem; }
   .interview-workspace-no-round { margin: 0; color: var(--mx-muted); font-size: .8rem; }
-  .interview-workspace-progress-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .7rem; }
+  .interview-workspace-progress-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .7rem; }
   .interview-workspace-progress-grid > div { display: grid; align-content: start; gap: .25rem; min-width: 0; }
   .interview-workspace-progress-grid > div > span { color: var(--mx-muted); font-size: .74rem; }
   .interview-workspace-progress-grid strong { font-size: .95rem; font-variant-numeric: tabular-nums; }
