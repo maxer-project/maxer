@@ -206,6 +206,7 @@ describe('interview preparation', () => {
           selfReview: { roleRelevance: 4, specificity: 5, clarity: 4, confidence: 4, notes: '' }
         }
       },
+      questionsToAsk: ['What does success look like in the first 90 days?'],
       starStories: [{
         id: 'story-inventory',
         title: 'Inventory discrepancy',
@@ -234,6 +235,7 @@ describe('interview preparation', () => {
       answeredCount: 1,
       practicedCount: 1,
       selfReviewedCount: 1,
+      questionsToAskCount: 1,
       completedStoryCount: 1,
       checklistCompleted: 2,
       checklistTotal: 7,
