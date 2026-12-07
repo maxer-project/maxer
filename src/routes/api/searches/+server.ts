@@ -9,7 +9,7 @@ import type { RequestHandler } from './$types.js';
 const inputSchema = z.object({
   searchQuery: z.string().trim().max(120).optional(),
   locationLabel: z.string().trim().max(100).optional(),
-  sourceIds: z.array(z.uuid()).min(1).max(50).optional()
+  sourceIds: z.array(z.string().regex(/^[a-z0-9][a-z0-9_-]{0,79}$/i)).min(1).max(50).optional()
 }).strict();
 
 export const POST: RequestHandler = async ({ locals, request }) => {

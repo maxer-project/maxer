@@ -2320,7 +2320,7 @@ export async function runSearch(input: {
   const pref = getSearchPreferences();
   const searchQuery = typeof input.searchQuery === 'string' ? input.searchQuery.trim().slice(0, 120) : pref.searchQuery;
   const locationLabel = typeof input.locationLabel === 'string' ? input.locationLabel.trim().slice(0, 100) : pref.locationLabel;
-  const requestedSourceIds = input.sourceIds === undefined ? null : [...new Set(input.sourceIds)].filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 50);
+  const requestedSourceIds = input.sourceIds === undefined ? null : [...new Set(input.sourceIds)].filter((id) => /^[a-z0-9][a-z0-9_-]{0,79}$/i.test(id)).slice(0, 50);
   const optionalSources: Array<{ id: string; kind: 'adzuna' | 'usajobs' | 'careeronestop' | 'jooble' | 'himalayas'; displayName: string; identifier: string }> = [
     { id: 'builtin-himalayas-us', kind: 'himalayas', displayName: 'Himalayas · US Remote Jobs', identifier: 'US' }
   ];
