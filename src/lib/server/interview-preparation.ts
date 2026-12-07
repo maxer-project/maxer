@@ -82,6 +82,7 @@ export interface InterviewWorkspaceSummary {
     title: string;
     employerName: string;
     locationText: string | null;
+    descriptionText: string | null;
     postingUrl: string | null;
   };
   rounds: InterviewRound[];
@@ -372,7 +373,7 @@ export function listInterviewPreparationWorkspaces(nowMs = Date.now(), limit = 2
   const safeLimit = Math.max(1, Math.min(500, Math.floor(limit)));
   const rows = getDatabase().sqlite.prepare([
     'SELECT a.id, a.status, a.updated_at AS updatedAt, a.interview_preparation_json AS preparationJson,',
-    'j.title, j.employer_name AS employerName, j.location_text AS locationText,',
+    'j.title, j.employer_name AS employerName, j.location_text AS locationText, j.description_text AS descriptionText,',
     "COALESCE(NULLIF(j.manual_url, ''),",
     "(SELECT NULLIF(r.source_url, '') FROM job_source_records r WHERE r.job_posting_id = j.id ORDER BY r.retrieved_at DESC, r.id DESC LIMIT 1),",
     "(SELECT NULLIF(r.source_url, '') FROM custom_feed_job_records r WHERE r.job_posting_id = j.id ORDER BY r.retrieved_at DESC, r.id DESC LIMIT 1)) AS postingUrl",
