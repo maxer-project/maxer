@@ -81,6 +81,7 @@
     "desktop:portable:mac-cross": "node scripts/build-macos-portable-cross.mjs",
     "test:resume-quality": "svelte-kit sync && vitest run src/lib/server/resume-tailoring-benchmark.test.ts src/lib/profile-experience.test.ts src/lib/profile-skills.test.ts src/lib/profile-records.test.ts src/lib/server/ai-document-assistance.test.ts src/lib/server/ai-document-assistance-onet.test.ts src/lib/server/api.resume-tailorings.test.ts src/lib/server/resume-matching.test.ts src/lib/server/resume-preparation.test.ts src/lib/server/structured-resume.test.ts src/lib/server/profile-skill-evidence.test.ts",
     "desktop:dist:release": "node scripts/build-signed-desktop.mjs",
+    "desktop:dist:unsigned": "node scripts/build-unsigned-desktop.mjs",
     "test:ui-system": "svelte-kit sync && vitest run src/lib/ui/design-system-contracts.test.ts src/lib/ui/theme-bootstrap.test.ts src/lib/ui/theme.test.ts src/lib/ui/ui-consistency.test.ts src/lib/ui/route-layout-contracts.test.ts src/lib/ui/markup-contracts.test.ts src/lib/ui/preferences.test.ts src/lib/ui/icon-runtime.test.ts src/lib/ui/icons.test.ts src/lib/ui/text-diff.test.ts",
     "test:pre-release-quality": "npm run test:resume-quality && npm run test:ui-system && npm run test:feature-journeys && npm run test:backup-restore",
     "workspace:export": "node --env-file-if-exists=.env scripts/workspace-transfer.mjs export",
