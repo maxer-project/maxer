@@ -487,21 +487,21 @@ jobs:
         run: |
           set -euo pipefail
           {
-            printf 'Maxer release packaging mode: %s\\n\\n' "$RELEASE_MODE"
-            printf '%s\\n' 'Windows:'
-            printf '%s\\n' '  - Use the Maxer-*-Setup.exe installer for a normal installation.'
-            printf '%s\\n' '  - Use maxer-windows-x64-electron-portable.zip for the complete portable app folder.'
-            printf '%s\\n' '  - Maxer-windows-x64.exe is the app executable; it requires the adjacent packaged resources from that ZIP.'
-            printf '\\n%s\\n' 'macOS:'
-            printf '%s\\n' '  - Use the DMG for installation or the maxer-macos-*-electron-portable.zip for the complete app bundle.'
-            printf '%s\\n' '  - Maxer-macos-* is the app process executable and requires its .app bundle resources.'
-            printf '\\n%s\\n' 'Linux:'
-            printf '%s\\n' '  - Use the AppImage or pacman package for installation.'
-            printf '%s\\n' '  - Use maxer-linux-x64-electron-portable.tar.gz for the complete portable Electron app.'
-            printf '%s\\n' '  - Maxer-linux-x64 is the app executable and requires the adjacent packaged resources from that TAR.'
-            printf '%s\\n' '  - maxer-linux-x64.tar.gz is the separate portable server/runtime bundle.'
+            printf 'Maxer release packaging mode: %s\n\n' "$RELEASE_MODE"
+            printf '%s\n' 'Windows:'
+            printf '%s\n' '  - Use the Windows NSIS .exe installer for a normal installation.'
+            printf '%s\n' '  - Use maxer-windows-x64-electron-portable.zip for the complete portable app folder.'
+            printf '%s\n' '  - Maxer-windows-x64.exe is the app executable; it requires the adjacent packaged resources from that ZIP.'
+            printf '\n%s\n' 'macOS:'
+            printf '%s\n' '  - Use the DMG for installation or the maxer-macos-*-electron-portable.zip for the complete app bundle.'
+            printf '%s\n' '  - Maxer-macos-* is the app process executable and requires its .app bundle resources.'
+            printf '\n%s\n' 'Linux:'
+            printf '%s\n' '  - Use the AppImage or pacman package for installation.'
+            printf '%s\n' '  - Use maxer-linux-x64-electron-portable.tar.gz for the complete portable Electron app.'
+            printf '%s\n' '  - Maxer-linux-x64 is the app executable and requires the adjacent packaged resources from that TAR.'
+            printf '%s\n' '  - maxer-linux-x64.tar.gz is the separate portable server/runtime bundle.'
             if [ "$RELEASE_MODE" = 'unsigned' ]; then
-              printf '\\n%s\\n' 'Unsigned release: Windows may show an unknown-publisher SmartScreen warning. macOS Gatekeeper may block first launch; review the downloaded app and explicitly approve it in Privacy & Security only if you trust this release.'
+              printf '\n%s\n' 'Unsigned release: Windows may show an unknown-publisher SmartScreen warning. macOS Gatekeeper may block first launch; review the downloaded app and explicitly approve it in Privacy & Security only if you trust this release.'
             fi
           } > RELEASE-ASSETS.txt
 
@@ -518,8 +518,8 @@ jobs:
           tag_name: ${{ inputs.tag_name || github.ref_name }}
           name: Maxer ${{ inputs.tag_name || github.ref_name }}
           generate_release_notes: true
-          prerelease: ${{ contains(github.event_name == 'workflow_dispatch' && inputs.tag_name || github.ref_name, '-') }}
-          make_latest: ${{ !contains(github.event_name == 'workflow_dispatch' && inputs.tag_name || github.ref_name, '-') }}
+          prerelease: ${{ contains(inputs.tag_name || github.ref_name, '-') }}
+          make_latest: ${{ !contains(inputs.tag_name || github.ref_name, '-') }}
           fail_on_unmatched_files: true
           target_commitish: ${{ github.sha }}
           files: release-assets/*
