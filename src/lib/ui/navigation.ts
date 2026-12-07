@@ -36,6 +36,7 @@ export const MANAGEMENT_NAVIGATION: readonly NavigationGroup[] = [
     label: 'ACTIVITY',
     items: [
       { id: 'coming-up', href: '/coming-up', label: 'Coming Up' },
+      { id: 'interview-workspace', href: '/interview-prep', label: 'Interview Workspace' },
       { id: 'professional-development', href: '/professional-development', label: 'Professional Development' },
       { id: 'achievements', href: '/achievements', label: 'Achievement Library' },
       { id: 'networking', href: '/networking', label: 'Networking Tracker' },
@@ -74,7 +75,7 @@ export const MANAGEMENT_NAVIGATION: readonly NavigationGroup[] = [
 
 export const MOBILE_NAVIGATION: readonly NavigationItem[] = [
   { id: 'jobs', href: '/', label: 'Jobs', icon: 'work', iconKey: 'jobs', exact: true },
-  { id: 'applications', href: '/applications', label: 'Apps', icon: 'assignment', iconKey: 'applications', activePaths: ['/application-sessions'] },
+  { id: 'applications', href: '/applications', label: 'Apps', icon: 'assignment', iconKey: 'applications', activePaths: ['/application-sessions', '/interview-prep'] },
   { id: 'needs-you', href: '/needs-you', label: 'Needs you', icon: 'inbox' },
   { id: 'sources', href: '/sources', label: 'Sources', icon: 'travel_explore', iconKey: 'sources' },
   {
