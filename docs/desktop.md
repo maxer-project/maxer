@@ -10,15 +10,17 @@ The desktop application remains a single-user, local-first application. Its serv
 
 Install a release artifact built for your operating system and architecture. The configured targets are:
 
-| Platform | Configured package targets |
-| --- | --- |
-| Linux | AppImage and pacman package |
-| macOS | DMG |
-| Windows | NSIS installer; unpacked Electron portable ZIP when published |
+| Platform | Installer packages | Complete portable app bundle |
+| --- | --- | --- |
+| Linux x64 | AppImage and pacman package | `maxer-linux-x64-electron-portable.tar.gz` |
+| macOS ARM64 / Intel x64 | DMG | `maxer-macos-arm64-electron-portable.zip` / `maxer-macos-x64-electron-portable.zip` |
+| Windows x64 | NSIS installer | `maxer-windows-x64-electron-portable.zip` |
 
-The package includes the matching Node.js runtime, Playwright Chromium runtime, and locally generated Material Symbols fonts. The icon fonts are verified as part of the production build and do not depend on Google Fonts or an internet connection at runtime. A separate system Node.js or Chromium installation is not required to run the packaged application. Linux still requires the operating-system libraries and a supported desktop keyring described below.
+The Electron package includes the matching Node.js runtime, Playwright Chromium runtime, and locally generated Material Symbols fonts. The icon fonts are verified as part of the production build and do not depend on Google Fonts or an internet connection at runtime. A separate system Node.js or Chromium installation is not required to run the packaged application. Linux still requires the operating-system libraries and a supported desktop keyring described below. A separate Linux Node.js server/worker portable archive is also published as `maxer-linux-x64.tar.gz`; it is not the Electron desktop bundle.
 
-The release workflow builds native installers on matching operating-system runners and publishes the Linux x64 portable archive. It covers Linux x64, Windows x64, macOS Apple silicon, and macOS Intel. The Windows portable ZIP, when supplied, is the complete unpacked Electron application: extract the entire folder and launch `Maxer.exe` or `Start-Maxer.cmd`. It is not the browser-only Node launcher. Its executables remain unsigned unless a signing certificate is configured. A platform's assets are available only after its package job succeeds; check the release asset list and verify files against `SHA256SUMS` before installing.
+The signed and unsigned release workflows build on native operating-system runners for Linux x64, Windows x64, macOS Apple silicon, and macOS Intel. Each release includes the installable package, a complete portable Electron bundle, and the main platform executable extracted from that bundle. The standalone executable is not self-contained: it must remain alongside the resources/runtime directory in the extracted portable bundle. The Windows ZIP contains the complete unpacked Electron application; extract the entire folder and launch `Maxer.exe` or `Start-Maxer.cmd`.
+
+The **Build unsigned Maxer prereleases** workflow publishes Windows and macOS prereleases without Authenticode or Developer ID signing/notarization. Those builds are explicitly labeled unsigned and may show SmartScreen or Gatekeeper warnings. The signed workflow still requires the configured signing and notarization credentials. Unsigned builds are prerelease-only and are not approved stable releases. A platform's assets are available only after its package job succeeds; check the release asset list and verify files against `SHA256SUMS` before installing.
 
 ### Building from source
 
