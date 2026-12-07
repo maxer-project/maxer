@@ -107,7 +107,7 @@ spctl --assess --verbose --type exec "/Applications/Maxer.app"
 xcrun stapler validate "/Applications/Maxer.app"
 ```
 
-The macOS portable `.tar.gz` archives are not native Electron app bundles. Do not represent them as signed/notarized DMG equivalents. Prefer native signed and notarized DMGs for the stable macOS release. Retain portable archives only as explicitly unsupported/advanced distributions until their full nested-binary signature and notarization process is separately defined and tested.
+The release workflows also package the native macOS `Maxer.app` as a portable `.zip`. In the signed workflow, that app bundle must retain its Developer ID signature and notarization; in the unsigned prerelease workflow, it is deliberately unsigned and must not be represented as Gatekeeper-approved. Prefer the native signed and notarized DMG for stable macOS distribution. Older cross-built macOS `.tar.gz` files from the maintainer portable script contain a Node.js server runtime, not an Electron app bundle, and are not signed/notarized DMG equivalents.
 
 ## Upgrade and data-integrity procedure
 
