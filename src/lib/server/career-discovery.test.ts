@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CAREER_QUESTION_COUNT, CAREER_TOTAL_QUESTION_COUNT, CAREER_QUESTION_GROUPS, CAREER_WORK_VALUES, type CareerAssessmentAnswers } from '#lib/career-assessment.js';
+import { CAREER_QUESTION_COUNT, CAREER_TOTAL_QUESTION_COUNT, CAREER_QUESTION_GROUPS, CAREER_WORK_VALUES, careerInterestFitForCorrelation, type CareerAssessmentAnswers } from '#lib/career-assessment.js';
 import { addCareerLearningResource, buildCareerLearningGuide, deleteCareerLearningResource, getCareerJobSources, listCareerLearningResources, listHiddenCareerRecommendationUrls, setCareerRecommendationHidden } from './career-learning.js';
 import { deleteCareerFromWorkspace, getCareerWorkspace, listCareerWorkspaces, saveCareerToWorkspace, updateCareerWorkspace } from './career-workspace.js';
 import { deleteCareerAssessment as removeSavedCareerAssessment, findCareersFromDescription, getCareerDataStatus, getCareerDetail, getCareerAssessmentHistory, searchCareerCatalog } from './career-discovery.js';
@@ -43,11 +43,11 @@ function requestEvent(
 }
 
 function interestFitOrder(correlation: number | null): number {
-  if (typeof correlation !== 'number' || !Number.isFinite(correlation)) return 4;
-  if (correlation >= 0.729) return 0;
-  if (correlation >= 0.608) return 1;
-  if (correlation >= 0) return 2;
-  return 3;
+  const fit = careerInterestFitForCorrelation(correlation);
+  if (fit === 'Best Fit') return 0;
+  if (fit === 'Great Fit') return 1;
+  if (fit === 'Good Fit') return 2;
+  return typeof correlation === 'number' && Number.isFinite(correlation) && correlation < 0 ? 3 : 4;
 }
 
 function answers(): CareerAssessmentAnswers {
