@@ -28,6 +28,18 @@ describe('shared application navigation', () => {
     expect(isNavigationItemActive('/application-sessions/123', mobileApplications)).toBe(true);
   });
 
+  it('keeps the application-linked interview studio under Interview Workspace', () => {
+    const interviewWorkspace = MANAGEMENT_NAVIGATION.flatMap((group) => group.items)
+      .find((item) => item.id === 'interview-workspace')!;
+    const mobileApplications = findMobileItem('applications');
+
+    expect(interviewWorkspace.href).toBe('/interview-prep');
+    expect(isNavigationItemActive('/interview-prep', interviewWorkspace)).toBe(true);
+    expect(isNavigationItemActive('/interview-prep/123', interviewWorkspace)).toBe(true);
+    expect(isNavigationItemActive('/interview-prep/123', mobileApplications)).toBe(true);
+    expect(hasActiveNavigationItem('/interview-prep/123')).toBe(true);
+  });
+
   it('groups all document editing routes under Documents', () => {
     const documents = findItem(PRIMARY_NAVIGATION, 'documents');
     for (const pathname of [
