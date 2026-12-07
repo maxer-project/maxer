@@ -39,6 +39,11 @@ jobs:
             echo "Use vMAJOR.MINOR.PATCH, vMAJOR.MINOR.PATCH-dev.N, -beta.N, or -rc.N."
             exit 1
           fi
+          APP_VERSION="$(node -p "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version")"
+          if [[ "$RELEASE_TAG" != "v$APP_VERSION" ]]; then
+            echo "Release tag $RELEASE_TAG does not match package.json version $APP_VERSION."
+            exit 1
+          fi
           echo "Validated release tag: $RELEASE_TAG"
           if [[ "$RELEASE_TAG" == *-* ]]; then
             echo "Release channel: prerelease"
