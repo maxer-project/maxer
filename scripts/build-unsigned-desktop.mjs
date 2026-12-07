@@ -5,7 +5,7 @@ import { join } from 'node:path';
 function insertSectionValues(source, section, lines) {
   const anchor = new RegExp('^' + section + ':\\r?\\n', 'm');
   if (!anchor.test(source)) throw new Error('Missing ' + section + ' section in desktop/electron-builder.yml.');
-  return source.replace(anchor, (match) => match + lines.map((line) => '  ' + line).join('\\n') + '\\n');
+  return source.replace(anchor, (match) => match + lines.map((line) => '  ' + line).join('\n') + '\n');
 }
 
 function runNpm(npmCliPath, args) {
@@ -37,7 +37,7 @@ try {
       'forceCodeSigning: false',
       'gatekeeperAssess: false'
     ]);
-    config = config.replace(/^  hardenedRuntime: true\\s*$/m, '  hardenedRuntime: false');
+    config = config.replace(/^  hardenedRuntime: true\s*$/m, '  hardenedRuntime: false');
     process.env.CSC_IDENTITY_AUTO_DISCOVERY = 'false';
     delete process.env.CSC_LINK;
     delete process.env.CSC_NAME;
