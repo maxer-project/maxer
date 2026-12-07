@@ -1,6 +1,6 @@
 # Release management and channel policy
 
-This document defines how Maxer moves from development builds to public stable releases. Maxer is a local-first desktop application; a release is a signed set of installable artifacts and migration/recovery instructions, not a hosted-service deployment.
+This document defines how Maxer moves from development builds to public stable releases. Maxer is a local-first desktop application; a release is a set of installable artifacts and migration/recovery instructions, not a hosted-service deployment. Prereleases can be published through either the signed workflow or the explicitly unsigned workflow; stable releases require signed Windows and macOS packages and all stable acceptance gates.
 
 ## Branch and integration model
 
@@ -31,6 +31,15 @@ The release workflow validates these tag forms. Tags containing a prerelease suf
 
 A release candidate and its stable promotion should point to the same reviewed commit whenever possible. If code changes after an RC, publish a new RC; never silently replace an existing tag or artifact. A stable hotfix increments PATCH. Backward-compatible features increment MINOR. Breaking data or behavior changes increment MAJOR and require an explicit migration/deprecation plan.
 
+## Release workflows
+
+Run release workflows manually from the repository's `main` branch:
+
+- **Build downloadable Maxer releases** builds signed Windows and macOS packages and notarizes the macOS app. It requires the configured Azure Artifact Signing and Apple Developer ID/App Store Connect credentials.
+- **Build unsigned Maxer prereleases** builds Windows and macOS packages without code signing or notarization. It requires explicit unsigned-release confirmation and only accepts a tag matching the current package version with a `-dev.N`, `-beta.N`, or `-rc.N` suffix. It cannot publish a stable tag.
+
+Both workflows build Linux packages and publish the native installer, complete portable Electron bundle, main executable, SBOM, and `SHA256SUMS`. The separate executable asset is the Electron process binary, not a self-contained distribution; run it from the accompanying extracted portable bundle. Both release workflows are manually dispatched so that creating a tag for an unsigned release cannot accidentally trigger the signed workflow as well.
+
 ## Promotion gates
 
 ### Development to beta
@@ -59,7 +68,7 @@ Every checkbox in [pre-release validation](pre-release-validation.md) is complet
 - Keyboard-only, screen-reader, and actual 200% browser zoom acceptance.
 - Minimum hardware declaration, repeatable performance baseline, and approved budgets.
 - Independent security assessment, remediation, and retest evidence.
-- Successful signed Windows installer and signed/notarized macOS DMGs.
+- Successful signed Windows installer and signed/notarized macOS DMGs. Unsigned packages are acceptable only for explicitly labeled prereleases and do not satisfy stable-release signing gates.
 - Linux, Windows, macOS ARM64, and macOS x64 clean install and upgrade tests.
 - Real encrypted backup restore, including resume files and Vault recovery.
 - SHA-256 checksums independently verified.
@@ -69,7 +78,9 @@ Do not waive a failed gate by changing its status to "known issue". If a gate is
 
 ## Artifact and data safety
 
-- Build release artifacts from the exact tagged commit using the release workflow; do not upload developer-local builds as official binaries.
+- Build release artifacts from the exact reviewed commit using the appropriate manually dispatched release workflow; do not upload developer-local builds as official binaries.
+- Unsigned Windows/macOS assets are prerelease-only, must be identified as unsigned in the release name and notice, and must never be promoted as stable packages. SmartScreen and Gatekeeper warnings are expected without trusted signatures.
+- Publish the complete portable Electron archive alongside each platform's main executable. The raw executable needs the archive's adjacent resources/runtime directory and must not be advertised as independently portable.
 - Publish the generated CycloneDX dependency inventory (`SBOM.cdx.json`) alongside the platform artifacts and SHA-256 checksums. Review and retain it with each release.
 - Keep signing certificates, notarization keys, publisher identities, and service credentials in protected GitHub secrets or the relevant signing service. Never commit them.
 - Verify Authenticode on Windows and Developer ID signature, notarization, stapling, and Gatekeeper acceptance on macOS. Verify package metadata and checksums on Linux.
