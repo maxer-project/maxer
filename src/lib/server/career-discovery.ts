@@ -505,11 +505,11 @@ function highlightsFor(
 
 function careerInterestFitOrder(match: CareerMatch): number {
   const correlation = match.interestCorrelation;
-  if (typeof correlation !== 'number' || !Number.isFinite(correlation)) return 4;
-  if (correlation >= 0.729) return 0;
-  if (correlation >= 0.608) return 1;
-  if (correlation >= 0) return 2;
-  return 3;
+  const fit = careerInterestFitForCorrelation(typeof correlation === 'number' ? correlation : null);
+  if (fit === 'Best Fit') return 0;
+  if (fit === 'Great Fit') return 1;
+  if (fit === 'Good Fit') return 2;
+  return typeof correlation === 'number' && Number.isFinite(correlation) && correlation < 0 ? 3 : 4;
 }
 
 function sortCareerMatches(matches: readonly CareerMatch[]): CareerMatch[] {
