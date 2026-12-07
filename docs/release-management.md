@@ -104,6 +104,6 @@ Before claiming in-app update support, verify that the shipped application check
 
 ## Current state
 
-As of this policy's introduction, the repository is private and has no release tags. GitHub Releases created here are therefore not a public download channel. Before a public stable launch, choose and test a distribution destination: publish from a deliberately public release repository, or publish signed artifacts through another public distribution service. Do not change this source repository's visibility merely to make downloads available without first reviewing issues, history, Actions logs, and repository contents for confidential material.
+The `maxer-project/maxer` source repository is public, so GitHub Releases created here are publicly downloadable. The repository has a prior beta tag but no published GitHub release assets yet. Review repository contents, issue history, and Actions logs before each distribution change; do not put credentials, user workspaces, or private signing material in source control.
 
-The release workflow can build and publish platform artifacts, but this does not mean any release channel has completed its acceptance gates. No stable release is approved by this document. See [pre-release validation](pre-release-validation.md) for the live evidence checklist.
+The release workflows can build and publish platform artifacts, but that does not mean any release channel has completed its acceptance gates. No stable release is approved by this document. See [pre-release validation](pre-release-validation.md) for the live evidence checklist.
