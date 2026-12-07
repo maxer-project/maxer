@@ -90,6 +90,7 @@ export interface InterviewWorkspaceSummary {
   answeredCount: number;
   practicedCount: number;
   selfReviewedCount: number;
+  questionsToAskCount: number;
   completedStoryCount: number;
   checklistCompleted: number;
   checklistTotal: number;
@@ -413,9 +414,13 @@ export function listInterviewPreparationWorkspaces(nowMs = Date.now(), limit = 2
       (right.scheduledAt ? Date.parse(right.scheduledAt) : Number.POSITIVE_INFINITY)
     );
     const nextRound = rounds.find((round) => round.scheduledAt && Date.parse(round.scheduledAt) >= now) ?? null;
-    const hasPreparation = completedAnswers.length > 0 || preparation.starStories.length > 0 ||
-      preparation.questionsToAsk.length > 0 || checklistCompleted > 0 || Boolean(preparation.notes.trim()) ||
-      Object.values(preparation.debrief).some((value) => Boolean(value.trim()));
+    const hasRoundDetails = preparation.rounds.some((round) => Boolean(round.scheduledAt || round.locationOrLink ||
+      round.interviewers || round.notes || round.format !== 'unspecified' || round.name !== 'Interview'));
+    const hasAnswerActivity = Object.values(preparation.answers).some((answer) => answer.practiced ||
+      Object.values(answer.selfReview).some((value) => value !== null && value !== ''));
+    const hasPreparation = completedAnswers.length > 0 || hasAnswerActivity || hasRoundDetails ||
+      preparation.starStories.length > 0 || preparation.questionsToAsk.length > 0 || checklistCompleted > 0 ||
+      Boolean(preparation.notes.trim()) || Object.values(preparation.debrief).some((value) => Boolean(value.trim()));
     return {
       application: {
         id: row.id,
@@ -432,6 +437,7 @@ export function listInterviewPreparationWorkspaces(nowMs = Date.now(), limit = 2
       answeredCount: completedAnswers.length,
       practicedCount: practicedAnswers.length,
       selfReviewedCount: reviewedAnswers.length,
+      questionsToAskCount: preparation.questionsToAsk.length,
       completedStoryCount: completedStories.length,
       checklistCompleted,
       checklistTotal: Object.keys(EMPTY_INTERVIEW_CHECKLIST).length,
