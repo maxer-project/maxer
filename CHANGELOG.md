@@ -6,6 +6,16 @@ This project follows the principles of [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Added
+- Added a separate unsigned prerelease workflow for Windows and macOS when code-signing/notarization credentials are unavailable.
+- Published complete portable Electron bundles for Windows, macOS, and Linux alongside native installers and their main executables.
+- Added SHA-256 coverage for all release assets and an explicit unsigned-package notice.
+
+### Changed
+- Release workflows are manually dispatched to keep unsigned tag publication from starting the signed workflow.
+- Unsigned packages are restricted to prerelease tags; stable releases still require signed Windows and notarized macOS packages.
+
+
 ## [0.1.0-beta.2] - 2026-12-06
 
 ### Added
