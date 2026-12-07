@@ -195,6 +195,7 @@ export interface JobSearchFilters {
   minScore?: number;
   hasDescription?: boolean;
   categoryIds?: string[];
+  savedOnly?: boolean;
 }
 
 export interface JobSearchResults {
@@ -1826,6 +1827,7 @@ export function searchJobs(filters: JobSearchFilters, rescoreMatches = true): Jo
   const conditions = [
     "COALESCE(m.excluded, 0) = 0",
     "COALESCE(d.state, '') != 'hidden'",
+    "COALESCE(j.status, 'unknown') != 'closed'",
     "(NOT EXISTS (SELECT 1 FROM federated_job_records federation WHERE federation.job_posting_id = j.id) OR EXISTS (SELECT 1 FROM federated_job_records federation WHERE federation.job_posting_id = j.id AND federation.last_synced_at >= ?) OR EXISTS (SELECT 1 FROM job_source_records local_source WHERE local_source.job_posting_id = j.id) OR EXISTS (SELECT 1 FROM custom_feed_job_records local_feed WHERE local_feed.job_posting_id = j.id))",
     "(j.valid_through IS NULL OR j.valid_through > ?)"
   ];
@@ -1875,7 +1877,7 @@ export function searchJobs(filters: JobSearchFilters, rescoreMatches = true): Jo
     values.push(minScore);
   }
   if (filters.hasDescription === true) conditions.push("length(trim(COALESCE(j.description_text, ''))) > 0");
-
+  if (filters.savedOnly === true) conditions.push("d.state = 'saved'");
 
   const where = conditions.join(' AND ');
   const totalRow = client.prepare(`
@@ -1891,11 +1893,11 @@ export function searchJobs(filters: JobSearchFilters, rescoreMatches = true): Jo
   const pageCount = Math.max(1, Math.ceil(totalRow.total / pageSize));
   const page = Math.min(requestedPage, pageCount);
   const ordering: Record<JobSearchFilters['sort'], string> = {
-    relevance: `(${relevanceExpression} * 0.6 + COALESCE(${semanticScoreExpression}, 0) * 0.4) DESC, j.last_seen_at DESC`,
-    newest: "CASE WHEN j.posted_at IS NULL THEN 1 ELSE 0 END ASC, j.posted_at DESC, j.last_seen_at DESC",
-    oldest: "CASE WHEN j.posted_at IS NULL THEN 1 ELSE 0 END ASC, j.posted_at ASC, j.last_seen_at DESC",
-    company: 'j.employer_name COLLATE NOCASE ASC, j.title COLLATE NOCASE ASC',
-    recently_seen: 'j.last_seen_at DESC'
+    relevance: `(${relevanceExpression} * 0.6 + COALESCE(${semanticScoreExpression}, 0) * 0.4) DESC, j.last_seen_at DESC, j.id ASC`,
+    newest: "CASE WHEN j.posted_at IS NULL THEN 1 ELSE 0 END ASC, j.posted_at DESC, j.last_seen_at DESC, j.id ASC",
+    oldest: "CASE WHEN j.posted_at IS NULL THEN 1 ELSE 0 END ASC, j.posted_at ASC, j.last_seen_at DESC, j.id ASC",
+    company: 'j.employer_name COLLATE NOCASE ASC, j.title COLLATE NOCASE ASC, j.id ASC',
+    recently_seen: 'j.last_seen_at DESC, j.id ASC'
   };
   const rows = client.prepare(`
     WITH ${searchRankCte}, ${semanticCte}
