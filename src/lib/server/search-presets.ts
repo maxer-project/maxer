@@ -1,7 +1,7 @@
 // oxlint-disable eslint/no-await-in-loop -- preserve ordered browser state, stream backpressure, provider pagination/rate limits, and resource cleanup.
 import { randomUUID } from 'node:crypto';
 import { getDatabase } from './db/index.js';
-import { getSearchPreferences, updateSearchPreferences, type StoredPreferences } from './jobs.js';
+import { getSearchPreferences, type StoredPreferences } from './jobs.js';
 
 export interface SearchPreset {
   id: string;
@@ -11,7 +11,7 @@ export interface SearchPreset {
 }
 export interface SearchPresetFilters {
   query?: string; location?: string; employmentType?: string; workArrangement?: string;
-  sourceId?: string; postedWithinDays?: number | null; minScore?: number; hasDescription?: boolean; categoryIds?: string[]; sort?: 'relevance' | 'newest' | 'oldest' | 'company' | 'recently_seen'; pageSize?: number;
+  sourceId?: string; postedWithinDays?: number | null; minScore?: number; hasDescription?: boolean; categoryIds?: string[]; sort?: 'relevance' | 'newest' | 'oldest' | 'company' | 'recently_seen'; pageSize?: number; savedOnly?: boolean;
 }
 export interface SearchPresetSnapshot { preferences: StoredPreferences; filters: SearchPresetFilters; }
 export function listSearchPresets(): SearchPreset[] {
@@ -40,18 +40,14 @@ export function loadSearchPreset(id: string): SearchPresetSnapshot {
   const current = getSearchPreferences();
   const envelope = parsed as { preferences?: Partial<StoredPreferences>; filters?: SearchPresetFilters };
   const saved = envelope.preferences && typeof envelope.preferences === 'object' ? envelope.preferences : parsed as Partial<StoredPreferences>;
-  const restored: StoredPreferences = {
-    ...current,
-    ...saved,
-    employmentTypes: Array.isArray(saved.employmentTypes) ? saved.employmentTypes : current.employmentTypes,
-    targetTitles: Array.isArray(saved.targetTitles) ? saved.targetTitles : current.targetTitles,
-    requiredKeywords: Array.isArray(saved.requiredKeywords) ? saved.requiredKeywords : current.requiredKeywords,
-    preferredKeywords: Array.isArray(saved.preferredKeywords) ? saved.preferredKeywords : current.preferredKeywords,
-    excludedKeywords: Array.isArray(saved.excludedKeywords) ? saved.excludedKeywords : current.excludedKeywords
-  };
-  updateSearchPreferences(restored);
-  const filters = envelope.filters && typeof envelope.filters === 'object' ? envelope.filters : {};
-  return { preferences: getSearchPreferences(), filters };
+  // Older presets stored workspace preferences. Restore only search defaults for compatibility.
+  const filters: SearchPresetFilters = envelope.filters && typeof envelope.filters === 'object'
+    ? envelope.filters
+    : {
+        ...(typeof saved.searchQuery === 'string' ? { query: saved.searchQuery } : {}),
+        ...(typeof saved.locationLabel === 'string' ? { location: saved.locationLabel } : {})
+      };
+  return { preferences: current, filters };
 }
 export function deleteSearchPreset(id: string): boolean {
   return getDatabase().sqlite.prepare('DELETE FROM search_presets WHERE id = ?').run(id).changes > 0;

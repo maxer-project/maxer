@@ -3,8 +3,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getDatabase } from './db/index.js';
-import { addManualJob, createApplication, listApplications, searchJobs, type JobSearchFilters } from './jobs.js';
+import { addManualJob, createApplication, getSearchPreferences, listApplications, searchJobs, updateDisposition, type JobSearchFilters } from './jobs.js';
 import { addCustomFeed } from './custom-feeds.js';
+import { createSearchPreset, deleteSearchPreset, loadSearchPreset } from './search-presets.js';
 
 const originalDataDirectory = process.env.MAXER_DATA_DIR;
 let testDirectory: string | undefined;
@@ -12,6 +13,7 @@ let firstJobId = '';
 let secondJobId = '';
 let lastPageJobId = '';
 let customFeedId = '';
+let closedJobId = '';
 
 const filters = (overrides: Partial<JobSearchFilters> = {}): JobSearchFilters => ({
   query: '',
@@ -50,6 +52,11 @@ beforeAll(() => {
     .run(new Date().toISOString(), firstJobId);
   client.prepare("UPDATE job_postings SET employment_type = 'parttime', work_arrangement = 'hybrid', posted_at = ? WHERE id = ?")
     .run(new Date().toISOString(), secondJobId);
+  closedJobId = addManualJob({
+    title: 'Closed Customer Support Specialist', employerName: 'Closed Employer', locationText: 'Minneapolis, MN',
+    url: 'https://example.com/closed', descriptionText: 'Customer support role that is no longer available.'
+  }).id;
+  client.prepare("UPDATE job_postings SET status = 'closed' WHERE id = ?").run(closedJobId);
 
   const feed = addCustomFeed({
     displayName: 'Aster Custom Feed',
@@ -95,6 +102,7 @@ describe('unified job search', () => {
 
     expect(result.total).toBe(1);
     expect(result.jobs.map((job) => job.id)).toEqual([firstJobId]);
+    expect(result.jobs.some((job) => job.id === closedJobId)).toBe(false);
   });
 
   it('sorts consistently and paginates without repeating results', () => {
@@ -109,6 +117,31 @@ describe('unified job search', () => {
     expect(firstPage.jobs.some((job) => job.id === lastPageJobId)).toBe(false);
   });
 
+  it('filters the saved-jobs view and excludes closed postings', () => {
+    updateDisposition(secondJobId, 'saved');
+    const result = searchJobs(filters({ savedOnly: true }), false);
+    expect(result.jobs.map((job) => job.id)).toEqual([secondJobId]);
+    expect(result.jobs.some((job) => job.id === closedJobId)).toBe(false);
+  });
+
+  it('loads filter presets without overwriting workspace matching preferences', () => {
+    const before = getSearchPreferences();
+    const preset = createSearchPreset('Filter isolation test', { query: 'support', location: 'Minneapolis', savedOnly: true }, {
+      ...before, searchQuery: 'do not overwrite', locationLabel: 'Preset location', radiusMiles: 7
+    });
+    const loaded = loadSearchPreset(preset.id);
+    expect(loaded.filters).toMatchObject({ query: 'support', location: 'Minneapolis', savedOnly: true });
+    expect(getSearchPreferences()).toEqual(before);
+    expect(deleteSearchPreset(preset.id)).toBe(true);
+    expect(deleteSearchPreset(preset.id)).toBe(false);
+  });
+
+  it('returns each posting at most once for every supported sort', () => {
+    for (const sort of ['relevance', 'newest', 'oldest', 'company', 'recently_seen'] as const) {
+      const result = searchJobs(filters({ sort, pageSize: 50 }), false);
+      expect(new Set(result.jobs.map((job) => job.id)).size).toBe(result.jobs.length);
+    }
+  });
   it('filters listings by custom feed provenance and exposes the feed name', () => {
     const result = searchJobs(filters({ sourceId: customFeedId }));
     expect(result.total).toBe(1);

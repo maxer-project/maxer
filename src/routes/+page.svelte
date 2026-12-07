@@ -1376,7 +1376,7 @@
                   {@const reasons = matchReasons(job.reasonsJson)}
                   {@const skills = qualificationChips(reasons)}
                   {@const decoration = pluginDecorations[job.id]}
-                  {@const displayScore = Math.max(0, Math.min(100, (job.score ?? 0) + (decoration?.scoreAdjustment ?? 0)))}
+                  {@const displayScore = job.score === null ? null : Math.max(0, Math.min(100, job.score))}
                   {@const displayBadges = [...new Set([...pluginBadges(reasons), ...(decoration?.badges ?? [])])].slice(0, 5)}
                   <article class="job-card job-select-card" class:selected={selectedJob?.id === job.id} style={'--page-card-index:' + Math.min(index, 8)} use:selectJobFromCard={job.id}>
                     {#if data.authenticated}
@@ -1385,7 +1385,11 @@
                     <button type="button" class="job-select-button" aria-pressed={selectedJob?.id === job.id} onclick={() => selectJob(job.id)}>
                       <div class="job-select-heading">
                         <div class="job-select-copy"><h3>{job.title}</h3><p>{job.employerName}</p></div>
-                        <span class="job-match-score" style={'--match-score:' + displayScore} aria-label={'Display match score including plugin adjustments: ' + displayScore + ' out of 100; core ranking is unchanged'}><strong>{displayScore}</strong><small>/100</small></span>
+                        {#if displayScore !== null}
+                          <span class="job-match-score" aria-label={'Core profile match score: ' + displayScore + ' out of 100'}><strong>{displayScore}</strong><small>/100</small></span>
+                        {:else}
+                          <span class="job-match-pending">Match pending</span>
+                        {/if}
                       </div>
                       <div class="job-select-meta">
                         <span class="job-select-location">{job.locationText ?? 'Location not disclosed'}</span>
@@ -1415,6 +1419,7 @@
                           {#each displayBadges as pluginBadge}<span>{pluginBadge}</span>{/each}
                         </div>
                       {/if}
+                      {#if decoration && decoration.scoreAdjustment !== 0}<small class="job-plugin-adjustment">Plugin signal {decoration.scoreAdjustment > 0 ? '+' : ''}{decoration.scoreAdjustment} · does not change core match score or ordering</small>{/if}
                     </button>
                     {#if (job.sourceNames ?? '').toLowerCase().includes('himalayas')}
                       <p class="fine-print">Listing source: <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer">Himalayas</a></p>
@@ -1423,7 +1428,7 @@
                     {/if}
                     <div class="job-select-actions">
                       <button type="button" class="quiet-button icon-only-action" aria-label="Save job" title="Save job" onclick={() => setDisposition(job.id, 'saved')}><Icon iconKey="save" name="bookmark_add" size={17}/></button>
-<button type="button" class="primary auto-apply-button" onclick={() => trackApplication(job.id)}><Icon iconKey="autoApply" name="task_alt" size={18}/>Auto apply</button>
+{#if alreadyTracked}<a class="secondary" href="/applications">Open tracker</a>{:else}<button type="button" class="primary auto-apply-button" onclick={() => trackApplication(job.id)}><Icon name="assignment_turned_in" size={18}/>Prepare application</button>{/if}
                     </div>
                   </article>
                 {/each}
@@ -1450,7 +1455,7 @@
                 <div class="job-detail-title-row">
                   <div><p class="eyebrow">JOB DETAILS</p><h2 aria-label="Selected job details" aria-describedby="selected-job-title-description">{selectedJob.title}</h2>
                   <span class="sr-only" id="selected-job-title-description">{selectedJob.title}</span><p>{selectedJob.employerName}</p></div>
-                  <span class="score">{selectedJob.score ?? 0}<small>/100 match</small></span>
+                  <span class="score">{selectedJob.score ?? '—'}<small>{selectedJob.score === null ? 'match pending' : '/100 match'}</small></span>
                 </div>
                 <div class="job-meta">
                   {#each selectedJob.categoryIds as categoryId}
@@ -1482,7 +1487,7 @@
                 </section>
                 <JobDecisionBrief job={selectedJob} matchFactors={selectedFactors} />
                 <div class="job-detail-actions">
-                  <button type="button" class="primary auto-apply-button" onclick={() => trackApplication(activeJob.id)}><Icon iconKey="autoApply" name="task_alt" size={18}/>Auto Apply</button>
+                  {#if trackedJobIds.has(activeJob.id)}<a class="primary" href="/applications"><Icon name="assignment" size={17}/>Open application tracker</a>{:else}<button type="button" class="primary auto-apply-button" onclick={() => trackApplication(activeJob.id)}><Icon name="assignment_turned_in" size={18}/>Prepare application</button>{/if}
                   <a class="quiet-button" href={'/tailor/' + selectedJob.id}>Tailor resume</a>
                   <a class="quiet-button" href={'/cover-letters/' + selectedJob.id}>Create cover letter</a>
                   {#if selectedJob.applyUrl || selectedJob.sourceUrl}
@@ -1491,7 +1496,7 @@
                   <button type="button" class="quiet-button" onclick={() => setDisposition(activeJob.id, 'saved')}>Save</button>
                   <button type="button" class="quiet-button" onclick={() => shareJob(activeJob)}>Share</button>
                 </div>
-                <p class="fine-print">Auto Apply creates your application workspace. Maxer can prepare documents and fill supported blank contact fields; the employer’s final submission requires your separate approval.</p>
+                <p class="fine-print">Preparing an application creates or opens your tracker and may prepare documents. Maxer never submits an employer form without a separate, fresh review and your approval.</p>
               </div>
               <div class="job-detail-body">
                 <DisclosureSection id={ 'job-requirements-' + selectedJob.id } title="Requirements summary" summary={jobRequirements.required.length + ' required · ' + jobRequirements.preferred.length + ' preferred · ' + (jobRequirements.experience.length + jobRequirements.education.length + jobRequirements.skills.length + jobRequirements.certifications.length) + ' other requirements'} tier="more">
@@ -1763,13 +1768,84 @@
 
 
 <style>
-  .workspace-shortcuts{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:-8px 0 15px;padding:8px;border:1px solid var(--mx-border);border-radius:13px;background:var(--mx-surface-muted)}
-  .workspace-shortcuts a{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:6px 9px;border-radius:8px;color:var(--mx-muted);font-size:10px;font-weight:750;text-decoration:none;transition:background var(--mx-motion-fast),color var(--mx-motion-fast)}
-  .workspace-shortcuts a:hover{background:var(--mx-accent-soft);color:var(--mx-accent-strong)}
-  .workspace-shortcuts a :global(.material-symbols-outlined){color:var(--mx-accent-strong);font-size:17px}
-  .workspace-shortcuts :global(.ui-badge){margin-left:auto;font-variant-numeric:tabular-nums}
-  .content > :global(.ui-page-header){margin-bottom:17px}
-  .content > :global(.ui-page-header .ui-page-description){max-width:760px}
-  .content #search-filters,.content #workspace-metrics,.content #job-results{scroll-margin-top:22px}
-  @media(max-width:680px){.content > :global(.ui-page-header .ui-page-actions){width:100%}.content > :global(.ui-page-header .ui-page-actions button),.content > :global(.ui-page-header .ui-page-actions a){flex:1}.workspace-shortcuts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.workspace-shortcuts a{flex:0 0 auto}.workspace-shortcuts :global(.ui-badge){margin-left:0}}
+  .job-search-page { display: grid; gap: 1.1rem; }
+  .job-search-page > :global(.ui-page-header) { margin: 0; padding-bottom: 1rem; border-bottom: 1px solid var(--mx-border); }
+  .job-search-page > :global(.ui-page-header .ui-page-description) { max-width: 760px; }
+  .job-search-page .workspace-shortcuts { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; padding: 5px; border: 1px solid var(--mx-border); border-radius: 12px; background: var(--mx-surface); }
+  .job-search-page .workspace-shortcuts a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 10px; border-radius: 8px; color: var(--mx-muted); font-size: 11px; font-weight: 700; text-decoration: none; }
+  .job-search-page .workspace-shortcuts a:hover { background: var(--mx-accent-soft); color: var(--mx-accent-strong); }
+  .job-search-page .workspace-shortcuts :global(.ui-badge) { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .job-search-controls { display: grid; gap: 1rem; border-radius: 14px; }
+  .job-search-controls .section-heading { margin: 0; }
+  .job-search-controls .section-heading h2 { margin: .2rem 0 .4rem; font-size: 1.15rem; }
+  .job-search-controls .section-heading .muted { max-width: 72ch; font-size: .8rem; line-height: 1.55; }
+  .job-search-controls .search-toolbar-form { gap: 1rem; padding: 0; }
+  .job-search-controls .search-basic-grid { grid-template-columns: minmax(220px,1.8fr) minmax(180px,1.2fr) repeat(3,minmax(125px,.8fr)); gap: .75rem; }
+  .job-search-controls .search-basic-grid label { gap: .4rem; font-size: .75rem; font-weight: 650; }
+  .job-search-controls .search-basic-grid input, .job-search-controls .search-basic-grid select { min-height: 44px; border-radius: 9px; }
+  .job-search-controls .search-toolbar-actions { padding-top: .15rem; }
+  .job-search-controls .search-toolbar-actions button { min-height: 42px; }
+  .job-search-controls .saved-presets-grid { padding-top: .75rem; }
+  .job-search-controls .preset-save-row, .job-search-controls .preset-load-row { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+  .job-search-controls .preset-save-row label, .job-search-controls .preset-load-row label { flex: 1 1 240px; }
+  .job-search-page .job-search-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0; margin: 0; overflow: hidden; border: 1px solid var(--mx-border); border-radius: 12px; background: var(--mx-surface); }
+  .job-search-page .job-search-metrics article { display: grid; gap: .2rem; padding: .85rem 1rem; border: 0; border-right: 1px solid var(--mx-border); }
+  .job-search-page .job-search-metrics article:last-child { border-right: 0; }
+  .job-search-page .job-search-metrics span { margin: 0; font-size: .72rem; }
+  .job-search-page .job-search-metrics strong { font-size: 1.35rem; }
+  .job-search-page .job-results-section { display: grid; gap: .9rem; margin-top: .25rem; }
+  .job-search-page .job-results-section > .section-heading { align-items: end; margin: 0; }
+  .job-search-page .job-results-section h2 { margin: .15rem 0 .2rem; font-size: 1.35rem; }
+  .job-search-page .job-result-views { display: flex; align-items: center; gap: .25rem; width: fit-content; padding: .25rem; border: 1px solid var(--mx-border); border-radius: 10px; background: var(--mx-surface-muted); }
+  .job-search-page .job-result-views a { display: inline-flex; min-height: 38px; align-items: center; padding: .4rem .8rem; border-radius: 7px; color: var(--mx-muted); font-size: .78rem; font-weight: 700; text-decoration: none; }
+  .job-search-page .job-result-views a.active { background: var(--mx-surface); color: var(--mx-text); box-shadow: 0 1px 3px color-mix(in srgb,var(--mx-text) 9%,transparent); }
+  .job-search-page .active-filter-chip { display: inline-flex; align-items: center; gap: .3rem; min-height: 30px; text-decoration: none; }
+  .job-search-page .job-browser { grid-template-columns: minmax(320px,.92fr) minmax(0,1.08fr); align-items: start; gap: 1rem; }
+  .job-search-page .job-browser-list { max-height: calc(100vh - 126px); gap: .6rem; padding: 0 .25rem .25rem 0; }
+  .job-search-page .job-cards-list { gap: .6rem; }
+  .job-search-page .job-select-card { border-radius: 12px; }
+  .job-search-page .job-select-card.selected { border-color: var(--mx-accent); box-shadow: 0 0 0 1px var(--mx-accent); }
+  .job-search-page .job-select-button { padding: 1rem; }
+  .job-search-page .job-select-heading h3 { font-size: .9rem; }
+  .job-search-page .job-select-heading p { margin: .2rem 0 0; font-size: .76rem; }
+  .job-search-page .job-match-score { min-width: 50px; }
+  .job-search-page .job-match-score strong { font-size: 1.05rem; }
+  .job-search-page .job-match-pending { padding: .3rem .45rem; border: 1px solid var(--mx-border); border-radius: 7px; color: var(--mx-muted); font-size: .66rem; font-weight: 650; white-space: nowrap; }
+  .job-search-page .job-plugin-adjustment { display: block; padding: 0 1rem .5rem; color: var(--mx-muted); font-size: .66rem; }
+  .job-search-page .job-select-meta { gap: .35rem; }
+  .job-search-page .job-select-snippet { margin-top: .65rem; font-size: .74rem; line-height: 1.55; }
+  .job-search-page .job-detail-panel { top: 80px; max-height: calc(100vh - 94px); border-radius: 14px; }
+  .job-search-page .job-detail-summary { padding: 1.15rem; }
+  .job-search-page .job-detail-title-row h2 { font-size: 1.35rem; }
+  .job-search-page .job-detail-body { gap: 1.2rem; padding: 1.15rem; }
+  .job-search-page .search-run-report { display: grid; gap: .55rem; padding: .75rem 1rem; border: 1px solid var(--mx-border); border-radius: 10px; background: var(--mx-surface); }
+  .job-search-page .search-run-report summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; cursor: pointer; font-size: .75rem; }
+  .job-search-page .search-run-report summary span { color: var(--mx-muted); font-weight: 500; }
+  .job-search-page .search-run-report-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: .35rem .75rem; padding-top: .5rem; border-top: 1px solid var(--mx-border); }
+  .job-search-page .search-run-report-list > div { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .7rem; }
+  .job-search-page .search-run-report-list strong { color: var(--mx-success); }
+  .job-search-page .search-run-report-list strong.search-run-failed { color: var(--mx-danger); }
+  .job-search-page .job-keyboard-hint { margin: 0; color: var(--mx-muted); font-size: .68rem; }
+  .job-search-page .job-keyboard-hint kbd { display: inline-block; min-width: 1.25rem; margin: 0 .08rem; padding: .08rem .25rem; border: 1px solid var(--mx-border); border-radius: 4px; background: var(--mx-surface); color: var(--mx-text); font: inherit; font-weight: 700; text-align: center; }
+  @media (max-width: 1050px) {
+    .job-search-controls .search-basic-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .job-search-controls .search-basic-grid label:first-child { grid-column: 1 / -1; }
+    .job-search-page .job-browser { grid-template-columns: minmax(0,1fr); }
+    .job-search-page .job-detail-panel { position: relative; top: auto; max-height: none; }
+  }
+  @media (max-width: 680px) {
+    .job-search-page > :global(.ui-page-header .ui-page-actions) { width: 100%; }
+    .job-search-page > :global(.ui-page-header .ui-page-actions button), .job-search-page > :global(.ui-page-header .ui-page-actions a) { flex: 1; }
+    .job-search-page .workspace-shortcuts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+    .job-search-page .workspace-shortcuts a { flex: 0 0 auto; }
+    .job-search-page .workspace-shortcuts :global(.ui-badge) { margin-left: 0; }
+    .job-search-page .job-search-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .job-search-page .job-search-metrics article:nth-child(2) { border-right: 0; }
+    .job-search-page .job-search-metrics article:nth-child(-n+2) { border-bottom: 1px solid var(--mx-border); }
+    .job-search-controls .search-basic-grid { grid-template-columns: minmax(0,1fr); }
+    .job-search-controls .search-basic-grid label:first-child { grid-column: auto; }
+    .job-search-page .job-results-section > .section-heading { align-items: flex-start; }
+    .job-search-page .job-keyboard-hint { display: none; }
+    .job-search-page .job-detail-panel.mobile-open { position: fixed; inset: 0; z-index: 80; max-height: 100dvh; overflow: auto; border-radius: 0; }
+  }
 </style>

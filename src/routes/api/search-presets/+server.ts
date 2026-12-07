@@ -22,7 +22,8 @@ export const POST: RequestHandler = async ({ locals, request }) => {
       pageSize: z.number().int().min(10).max(50).optional(),
       minScore: z.number().int().refine((value) => [0, 40, 60, 75, 90].includes(value)).optional(),
       hasDescription: z.boolean().optional(),
-      categoryIds: z.array(z.uuid()).max(12).optional()
+      categoryIds: z.array(z.uuid()).max(12).optional(),
+      savedOnly: z.boolean().optional()
     }).strict().optional()
   }).strict().safeParse(body);
   if (!parsed.success) return json({ error: 'Enter a preset name between 1 and 80 characters.' }, { status: 400 });

@@ -2352,7 +2352,7 @@ export async function runSearch(input: {
         searchQuery,
         targetTitles: pref.targetTitles,
         locationLabel,
-        nearbyPostalCodes: nearbyUsPostalCodes(pref.postalCode, locationLabel, pref.radiusMiles, 3),
+        nearbyPostalCodes: locationLabel ? nearbyUsPostalCodes(pref.postalCode, locationLabel, pref.radiusMiles, 3) : [],
         radiusMiles: pref.radiusMiles
       }, diagnostics);
       return { source, customFeed: null as CustomFeed | null, detectedFormat: null, jobs, recordsSeen: diagnostics.recordsSeen || jobs.length, recordsRejected: diagnostics.recordsRejected, recordsDeduplicated: diagnostics.recordsDeduplicated, error: null as string | null, errorCode: null as string | null, startedAt: sourceStartedAt, completedAt: nowIso(), durationMs: Math.max(0, Date.now() - requestStartedAt) };

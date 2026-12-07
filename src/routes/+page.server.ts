@@ -26,6 +26,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const sortValue = url.searchParams.get('sort') ?? 'relevance';
   const requestedMinScore = Number(url.searchParams.get('score') ?? '0');
   const hasDescriptionValue = url.searchParams.get('description') === '1';
+  const savedOnly = url.searchParams.get('saved') === '1';
   const searchFilters: JobSearchFilters = {
     query: (url.searchParams.get('q') ?? '').trim().slice(0, 120),
     location: (url.searchParams.get('location') ?? '').trim().slice(0, 100),
@@ -39,7 +40,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     pageSize: [10, 20, 50].includes(requestedPageSize) ? requestedPageSize : 10,
     minScore: [0, 40, 60, 75, 90].includes(requestedMinScore) ? requestedMinScore : 0,
     hasDescription: hasDescriptionValue,
-    categoryIds: requestedCategoryIds
+    categoryIds: requestedCategoryIds,
+    savedOnly
   };
   if (authenticated) void syncFederatedJobs(searchFilters).catch(() => undefined);
   const preferences = authenticated ? getSearchPreferences() : null;
