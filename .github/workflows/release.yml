@@ -1,9 +1,6 @@
 name: Build downloadable Maxer releases
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
       tag_name:
@@ -15,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.event.inputs.tag_name || github.ref_name }}
+  group: maxer-release-${{ github.event.inputs.tag_name || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -295,6 +292,37 @@ jobs:
           spctl --assess --verbose --type exec "$app"
           xcrun stapler validate "$app"
 
+      - name: Assemble Windows portable ZIP and executable
+        if: matrix.platform == 'windows-x64'
+        shell: pwsh
+        run: |
+          $portable = Join-Path $env:GITHUB_WORKSPACE 'release-desktop\win-unpacked'
+          $executable = Join-Path $portable 'Maxer.exe'
+          if (-not (Test-Path $executable)) { throw 'The Windows portable application is missing Maxer.exe.' }
+          Copy-Item -LiteralPath $executable -Destination (Join-Path $env:GITHUB_WORKSPACE 'release-desktop\Maxer-windows-x64.exe')
+          $archive = Join-Path $env:GITHUB_WORKSPACE 'release-desktop\maxer-windows-x64-electron-portable.zip'
+          Compress-Archive -Path (Join-Path $portable '*') -DestinationPath $archive -CompressionLevel Optimal
+
+      - name: Assemble macOS portable ZIP and executable
+        if: startsWith(matrix.platform, 'macos-')
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$(find release-desktop -type d -name 'Maxer.app' -print -quit)"
+          test -n "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "release-desktop/maxer-${{ matrix.platform }}-electron-portable.zip"
+          cp "$app/Contents/MacOS/Maxer" "release-desktop/Maxer-${{ matrix.platform }}"
+
+      - name: Assemble Linux portable TAR and executable
+        if: matrix.platform == 'linux-x64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="release-desktop/linux-unpacked"
+          test -x "$app/maxer"
+          cp "$app/maxer" release-desktop/Maxer-linux-x64
+          tar -czf release-desktop/maxer-linux-x64-electron-portable.tar.gz -C "$app" .
+
       - name: Verify Material Symbols and PDF fallback fonts are in portable assets
         shell: bash
         run: |
@@ -375,6 +403,8 @@ jobs:
           path: |
             release-desktop/*.AppImage
             release-desktop/*.pacman
+            release-desktop/*-electron-portable.tar.gz
+            release-desktop/Maxer-linux-x64
           if-no-files-found: error
           retention-days: 7
 
@@ -383,7 +413,10 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: native-${{ matrix.platform }}
-          path: release-desktop/*.dmg
+          path: |
+            release-desktop/*.dmg
+            release-desktop/*.zip
+            release-desktop/Maxer-macos-*
           if-no-files-found: error
           retention-days: 7
 
@@ -392,7 +425,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: native-${{ matrix.platform }}
-          path: release-desktop/*.exe
+          path: |
+            release-desktop/*.exe
+            release-desktop/*.zip
           if-no-files-found: error
           retention-days: 7
 
