@@ -30,6 +30,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "Run this workflow from the main branch."
+            exit 1
+          fi
           if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(dev|beta|rc)\.(0|[1-9][0-9]*))?$ ]]; then
             echo "Invalid release tag: $RELEASE_TAG"
             echo "Use vMAJOR.MINOR.PATCH, vMAJOR.MINOR.PATCH-dev.N, -beta.N, or -rc.N."
