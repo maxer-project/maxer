@@ -503,6 +503,35 @@ function highlightsFor(
   return highlights.slice(0, 5);
 }
 
+function careerInterestFitOrder(match: CareerMatch): number {
+  const correlation = match.interestCorrelation;
+  if (typeof correlation !== 'number' || !Number.isFinite(correlation)) return 4;
+  if (correlation >= 0.729) return 0;
+  if (correlation >= 0.608) return 1;
+  if (correlation >= 0) return 2;
+  return 3;
+}
+
+function sortCareerMatches(matches: readonly CareerMatch[]): CareerMatch[] {
+  const hasInterestCorrelation = matches.some((match) =>
+    typeof match.interestCorrelation === 'number' && Number.isFinite(match.interestCorrelation)
+  );
+  if (!hasInterestCorrelation) {
+    return matches.toSorted((left, right) =>
+      right.matchScore - left.matchScore ||
+      right.interestScore - left.interestScore ||
+      left.title.localeCompare(right.title)
+    );
+  }
+  return matches.toSorted((left, right) =>
+    careerInterestFitOrder(left) - careerInterestFitOrder(right) ||
+    right.matchScore - left.matchScore ||
+    (typeof right.interestCorrelation === 'number' ? right.interestCorrelation : -Infinity) -
+      (typeof left.interestCorrelation === 'number' ? left.interestCorrelation : -Infinity) ||
+    left.title.localeCompare(right.title)
+  );
+}
+
 function rankCareerMatches(answers: CareerAssessmentAnswers, ownerId: number): CareerMatch[] {
   const instrumentVersion = answers.instrumentVersion ?? 1;
   const isOfficialShortForm = instrumentVersion === 2;
@@ -619,7 +648,7 @@ function rankCareerMatches(answers: CareerAssessmentAnswers, ownerId: number): C
       zoneCounts.set(zone, count + 1);
       if (selected.length === 40) break;
     }
-    return selected;
+    return sortCareerMatches(selected);
   }
   return matches.toSorted((left, right) => right.matchScore - left.matchScore || right.interestScore - left.interestScore || left.title.localeCompare(right.title)).slice(0, 20);
 }
@@ -652,13 +681,14 @@ type CareerAssessmentRow = {
 
 function savedAssessmentFromRow(row: CareerAssessmentRow): SavedCareerAssessment | null {
   try {
+    const matches = JSON.parse(row.matches) as CareerMatch[];
     return {
       id: row.id,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt || row.createdAt,
       answers: JSON.parse(row.answers) as CareerAssessmentAnswers,
       interests: JSON.parse(row.interests) as CareerInterestProfile,
-      matches: JSON.parse(row.matches) as CareerMatch[]
+      matches: sortCareerMatches(matches)
     };
   } catch {
     return null;
