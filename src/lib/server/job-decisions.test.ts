@@ -63,6 +63,21 @@ describe('job decision workspace', () => {
     ).get(job.id)).toEqual({ state: 'hidden' });
   });
 
+  it('orders decision events by insertion sequence when timestamps are identical', () => {
+    const job = createJob();
+    recordJobDecision(job.id, 'interested', 'Strong role match');
+    recordJobDecision(job.id, 'revisit', 'Check the schedule');
+    recordJobDecision(job.id, 'pass', 'Pay is below my minimum');
+
+    getDatabase().sqlite.prepare(
+      'UPDATE job_decision_events SET created_at = ? WHERE job_posting_id = ?'
+    ).run('2026-12-07T12:00:00.000Z', job.id);
+
+    const item = listJobDecisionWorkspace().find((candidate) => candidate.id === job.id);
+    expect(item?.decision).toBe('pass');
+    expect(item?.history.map((event) => event.decision)).toEqual(['pass', 'revisit', 'interested']);
+  });
+
   it('creates or reuses an application tracker for the apply decision without submitting it', () => {
     const job = createJob();
     const first = recordJobDecision(job.id, 'apply', 'Worth preparing an application');

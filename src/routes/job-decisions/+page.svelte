@@ -11,6 +11,7 @@
   export let data: PageData;
 
   type DecisionFilter = 'all' | 'unreviewed' | JobDecision | 'tracked';
+  type DecisionSort = 'priority' | 'match' | 'newest' | 'recently_seen' | 'employer';
   const filters: Array<{ value: DecisionFilter; label: string }> = [
     { value: 'all', label: 'All jobs' },
     { value: 'unreviewed', label: 'Unreviewed' },
@@ -22,24 +23,62 @@
   ];
 
   let activeFilter: DecisionFilter = 'all';
+  let sortOrder: DecisionSort = 'priority';
   let searchQuery = '';
   let selectedJobId = data.items[0]?.id ?? '';
   let decisionReason = data.items.find((job) => job.id === selectedJobId)?.decisionReason ?? '';
   let lastDecisionReasonJobId = selectedJobId;
   let saving = false;
+  let confirmingPass = false;
   let notice = '';
   let errorMessage = '';
   let compareIds: string[] = [];
 
   $: filteredItems = data.items.filter((job) => {
-    const query = searchQuery.trim().toLocaleLowerCase();
+    const query = searchQuery.trim().toLocaleLowerCase('en-US');
     const matchesQuery = !query || [job.title, job.employerName, job.locationText ?? '']
-      .join(' ').toLocaleLowerCase().includes(query);
+      .join(' ').toLocaleLowerCase('en-US').includes(query);
     const matchesFilter = activeFilter === 'all'
       || (activeFilter === 'unreviewed' && job.decision === null)
       || (activeFilter === 'tracked' && Boolean(job.applicationId))
       || job.decision === activeFilter;
     return matchesQuery && matchesFilter;
+  }).toSorted((left, right) => {
+    const timestamp = (value: string | null): number => {
+      if (!value) return Number.NEGATIVE_INFINITY;
+      const parsed = Date.parse(value);
+      return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
+    };
+    const newestFirst = (a: string | null, b: string | null): number => {
+      const aTime = timestamp(a);
+      const bTime = timestamp(b);
+      if (aTime === bTime) return 0;
+      return bTime > aTime ? 1 : -1;
+    };
+    if (sortOrder === 'match') {
+      return (right.score ?? -1) - (left.score ?? -1) ||
+        newestFirst(left.lastSeenAt, right.lastSeenAt);
+    }
+    if (sortOrder === 'newest') {
+      return newestFirst(left.postedAt, right.postedAt) ||
+        newestFirst(left.lastSeenAt, right.lastSeenAt);
+    }
+    if (sortOrder === 'recently_seen') return newestFirst(left.lastSeenAt, right.lastSeenAt);
+    if (sortOrder === 'employer') {
+      return left.employerName.localeCompare(right.employerName) ||
+        left.title.localeCompare(right.title);
+    }
+    const priority: Record<string, number> = {
+      undecided: 0,
+      apply: 1,
+      interested: 2,
+      revisit: 3,
+      pass: 4
+    };
+    return (priority[left.decision ?? 'undecided'] ?? 5) -
+      (priority[right.decision ?? 'undecided'] ?? 5) ||
+      (right.score ?? -1) - (left.score ?? -1) ||
+      newestFirst(left.lastSeenAt, right.lastSeenAt);
   });
   $: selectedJob = filteredItems.find((job) => job.id === selectedJobId) ?? filteredItems[0] ?? null;
   $: syncDecisionReason(selectedJob);
@@ -47,20 +86,41 @@
     .map((id) => data.items.find((job) => job.id === id))
     .filter((job): job is PageData['items'][number] => Boolean(job));
   $: interestedCount = data.items.filter((job) => job.decision === 'interested').length;
-  $: applyCount = data.items.filter((job) => job.decision === 'apply' && !job.applicationId).length;
-  $: revisitCount = data.items.filter((job) => job.decision === 'revisit').length;
+  $: applyCount = data.items.filter((job) => job.decision === 'apply').length;
   $: unreviewedCount = data.items.filter((job) => job.decision === null).length;
+  $: trackedCount = data.items.filter((job) => Boolean(job.applicationId)).length;
+
+  function filterCount(filter: DecisionFilter): number {
+    if (filter === 'all') return data.items.length;
+    if (filter === 'unreviewed') return unreviewedCount;
+    if (filter === 'tracked') return trackedCount;
+    return data.items.filter((job) => job.decision === filter).length;
+  }
+
+  function changeFilter(filter: DecisionFilter): void {
+    activeFilter = filter;
+    confirmingPass = false;
+    errorMessage = '';
+  }
 
   function syncDecisionReason(job: PageData['items'][number] | null): void {
-    if (!job || job.id === lastDecisionReasonJobId) return;
+    if (!job) {
+      lastDecisionReasonJobId = '';
+      decisionReason = '';
+      confirmingPass = false;
+      return;
+    }
+    if (job.id === lastDecisionReasonJobId) return;
     lastDecisionReasonJobId = job.id;
     decisionReason = job.decisionReason ?? '';
+    confirmingPass = false;
   }
 
   function selectJob(id: string): void {
     selectedJobId = id;
     lastDecisionReasonJobId = id;
     decisionReason = data.items.find((job) => job.id === id)?.decisionReason ?? '';
+    confirmingPass = false;
     notice = '';
     errorMessage = '';
   }
@@ -70,7 +130,26 @@
     if (decision === 'apply') return 'Apply next';
     if (decision === 'pass') return 'Passed';
     if (decision === 'revisit') return 'Revisit';
-    return 'Unreviewed';
+    return 'To review';
+  }
+
+  function listingLabel(status: PageData['items'][number]['status']): string {
+    if (status === 'active') return 'Active';
+    if (status === 'stale') return 'Possibly stale';
+    if (status === 'closed') return 'Closed';
+    return 'Not verified';
+  }
+
+  function listingClass(status: PageData['items'][number]['status']): string {
+    return 'listing-pill listing-pill--' + status;
+  }
+
+  function formatDateOnly(value: string | null): string {
+    if (!value) return 'Not listed';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? 'Date unavailable'
+      : date.toLocaleDateString(undefined, { dateStyle: 'medium' });
   }
 
   function decisionClass(decision: JobDecision | null): string {
@@ -159,10 +238,18 @@
   </PageHeader>
 
   <section class="decision-summary" aria-label="Decision overview">
-    <article><span>Unreviewed</span><strong>{unreviewedCount}</strong><small>Need an initial decision</small></article>
-    <article><span>Interested</span><strong>{interestedCount}</strong><small>Saved for consideration</small></article>
-    <article><span>Apply next</span><strong>{applyCount}</strong><small>Not yet tracked as applications</small></article>
-    <article><span>Revisit</span><strong>{revisitCount}</strong><small>Set aside for another look</small></article>
+    <button type="button" class:active={activeFilter === 'unreviewed'} aria-pressed={activeFilter === 'unreviewed'} onclick={() => changeFilter('unreviewed')}>
+      <span>To review</span><strong>{unreviewedCount}</strong><small>Need an initial decision</small>
+    </button>
+    <button type="button" class:active={activeFilter === 'apply'} aria-pressed={activeFilter === 'apply'} onclick={() => changeFilter('apply')}>
+      <span>Apply next</span><strong>{applyCount}</strong><small>Marked to pursue</small>
+    </button>
+    <button type="button" class:active={activeFilter === 'interested'} aria-pressed={activeFilter === 'interested'} onclick={() => changeFilter('interested')}>
+      <span>Interested</span><strong>{interestedCount}</strong><small>Saved for consideration</small>
+    </button>
+    <button type="button" class:active={activeFilter === 'tracked'} aria-pressed={activeFilter === 'tracked'} onclick={() => changeFilter('tracked')}>
+      <span>Tracked</span><strong>{trackedCount}</strong><small>Have an application record</small>
+    </button>
   </section>
 
   {#if notice}<p class="decision-feedback decision-feedback--success" role="status">{notice}</p>{/if}
@@ -191,17 +278,37 @@
             type="button"
             class:active={activeFilter === filter.value}
             aria-pressed={activeFilter === filter.value}
-            onclick={() => activeFilter = filter.value}
-          >{filter.label}</button>
+            onclick={() => changeFilter(filter.value)}
+          ><span>{filter.label}</span><strong>{filterCount(filter.value)}</strong></button>
         {/each}
       </nav>
+
+      <div class="decision-queue-controls">
+        <label for="decision-sort">Sort by</label>
+        <select id="decision-sort" bind:value={sortOrder}>
+          <option value="priority">Decision priority</option>
+          <option value="match">Existing match score</option>
+          <option value="newest">Posting date</option>
+          <option value="recently_seen">Recently seen</option>
+          <option value="employer">Employer A–Z</option>
+        </select>
+      </div>
+      <div class="decision-queue-results" aria-live="polite">
+        <span>{filteredItems.length} {filteredItems.length === 1 ? 'result' : 'results'}</span>
+        <span>Compare up to four</span>
+      </div>
 
       <div class="decision-job-list">
         {#if filteredItems.length === 0}
           <div class="decision-empty">
             <Icon name="inbox" size={26} />
-            <strong>No jobs in this view</strong>
-            <p>Change the filter or search for another posting. New openings can be added from Jobs.</p>
+            <strong>{data.items.length === 0 ? 'No saved opportunities yet' : 'No jobs in this view'}</strong>
+            <p>{data.items.length === 0 ? 'Add jobs from the Jobs workspace to review their evidence and record decisions here.' : 'Change the filter or search terms to find another posting.'}</p>
+            {#if data.items.length === 0}
+              <a class="secondary" href="/">Open job search</a>
+            {:else}
+              <button type="button" class="quiet-button" onclick={() => { searchQuery = ''; changeFilter('all'); }}>Clear filters</button>
+            {/if}
           </div>
         {:else}
           {#each filteredItems as job (job.id)}
@@ -221,6 +328,7 @@
                   <input
                     type="checkbox"
                     checked={compareIds.includes(job.id)}
+                    disabled={!compareIds.includes(job.id) && compareIds.length >= 4}
                     onchange={(event) => toggleCompare(job.id, (event.currentTarget as HTMLInputElement).checked)}
                   />
                   <span class="sr-only">Compare {job.title} at {job.employerName}</span>
@@ -228,12 +336,16 @@
               </div>
               <div class="decision-job-card-meta">
                 <span class={decisionClass(job.decision)}>{decisionLabel(job.decision)}</span>
+                <span class={listingClass(job.status)}>{listingLabel(job.status)}</span>
                 {#if job.applicationId}<span class="decision-tracked">Tracked</span>{/if}
-                <span class="decision-job-score">{job.score === null ? 'No match score' : job.score + '/100 match'}</span>
+              </div>
+              <div class="decision-job-card-match">
+                <span>Existing match</span>
+                <strong>{job.score === null ? 'Unavailable' : Math.round(job.score) + '/100'}</strong>
               </div>
               <div class="decision-job-card-foot">
                 <span>{payLabel(job)}</span>
-                <span>Seen {formatDate(job.lastSeenAt)}</span>
+                <span>Seen {formatDateOnly(job.lastSeenAt)}</span>
               </div>
             </article>
           {/each}
@@ -249,15 +361,20 @@
             <h2>{selectedJob.title}</h2>
             <p>{selectedJob.employerName} · {selectedJob.locationText ?? 'Location not listed'}</p>
           </div>
-          <span class={decisionClass(selectedJob.decision)}>{decisionLabel(selectedJob.decision)}</span>
+          <div class="decision-detail-status">
+            <span class={decisionClass(selectedJob.decision)}>{decisionLabel(selectedJob.decision)}</span>
+            <span class={listingClass(selectedJob.status)}>{listingLabel(selectedJob.status)}</span>
+          </div>
         </div>
 
-        <div class="decision-fact-grid">
-          <article><span>Existing match</span><strong>{selectedJob.score === null ? 'Unavailable' : selectedJob.score + '/100'}</strong></article>
-          <article><span>Compensation</span><strong>{payLabel(selectedJob)}</strong></article>
-          <article><span>Work arrangement</span><strong>{selectedJob.workArrangement ?? 'Not specified'}</strong></article>
-          <article><span>Listing status</span><strong>{selectedJob.status}</strong></article>
-        </div>
+        <dl class="decision-fact-grid" aria-label="Opportunity facts">
+          <div><dt>Existing match</dt><dd>{selectedJob.score === null ? 'Unavailable' : Math.round(selectedJob.score) + '/100'}</dd></div>
+          <div><dt>Compensation</dt><dd>{payLabel(selectedJob)}</dd></div>
+          <div><dt>Work arrangement</dt><dd>{selectedJob.workArrangement ?? 'Not specified'}</dd></div>
+          <div><dt>Employment type</dt><dd>{selectedJob.employmentType ?? 'Not specified'}</dd></div>
+          <div><dt>Posted</dt><dd>{formatDateOnly(selectedJob.postedAt)}</dd></div>
+          <div><dt>Last verified</dt><dd>{formatDate(selectedJob.lastVerifiedAt)}</dd></div>
+        </dl>
 
         {#if selectedJob.applicationId}
           <p class="decision-tracker-link">
@@ -299,11 +416,25 @@
             <button type="button" class="secondary" onclick={() => void saveDecision('revisit')} disabled={saving}>
               <Icon name="history" size={16} />Revisit
             </button>
-            <button type="button" class="quiet-button decision-pass-button" onclick={() => void saveDecision('pass')} disabled={saving}>
-              <Icon name="x" size={16} />Pass
-            </button>
+            {#if !confirmingPass}
+              <button type="button" class="quiet-button decision-pass-button" onclick={() => confirmingPass = true} disabled={saving}>
+                <Icon name="x" size={16} />Pass
+              </button>
+            {/if}
             {#if saving}<span class="decision-saving" role="status">Saving…</span>{/if}
           </div>
+          {#if confirmingPass}
+            <div class="decision-pass-confirm" role="group" aria-label="Confirm pass decision">
+              <div>
+                <strong>Pass on this opportunity?</strong>
+                <p>It will be hidden from ordinary job search but remain in this decision workspace and its history.</p>
+              </div>
+              <div>
+                <button type="button" class="secondary" onclick={() => confirmingPass = false} disabled={saving}>Cancel</button>
+                <button type="button" class="danger" onclick={() => void saveDecision('pass')} disabled={saving}>Confirm pass</button>
+              </div>
+            </div>
+          {/if}
           {#if selectedJob.decisionUpdatedAt}
             <p class="decision-last-updated">Last decision: {formatDate(selectedJob.decisionUpdatedAt)}</p>
           {/if}
@@ -361,9 +492,11 @@
             <tr><th scope="row">Compensation</th>{#each comparisonJobs as job (job.id)}<td>{payLabel(job)}</td>{/each}</tr>
             <tr><th scope="row">Location</th>{#each comparisonJobs as job (job.id)}<td>{job.locationText ?? 'Not listed'}</td>{/each}</tr>
             <tr><th scope="row">Work arrangement</th>{#each comparisonJobs as job (job.id)}<td>{job.workArrangement ?? 'Not specified'}</td>{/each}</tr>
-            <tr><th scope="row">Listing status</th>{#each comparisonJobs as job (job.id)}<td>{job.status}</td>{/each}</tr>
+            <tr><th scope="row">Employment type</th>{#each comparisonJobs as job (job.id)}<td>{job.employmentType ?? 'Not specified'}</td>{/each}</tr>
+            <tr><th scope="row">Listing status</th>{#each comparisonJobs as job (job.id)}<td>{listingLabel(job.status)}</td>{/each}</tr>
             <tr><th scope="row">Decision</th>{#each comparisonJobs as job (job.id)}<td>{decisionLabel(job.decision)}</td>{/each}</tr>
             <tr><th scope="row">Application tracker</th>{#each comparisonJobs as job (job.id)}<td>{job.applicationStatus ?? 'Not started'}</td>{/each}</tr>
+            <tr><th scope="row">Last verified</th>{#each comparisonJobs as job (job.id)}<td>{formatDate(job.lastVerifiedAt)}</td>{/each}</tr>
           </tbody>
         </table>
       </div>
@@ -475,5 +608,52 @@
     .decision-detail, .decision-queue { padding: 12px; }
     .decision-history li > div { align-items: flex-start; flex-direction: column; gap: 3px; }
     .decision-pass-button { margin-left: 0; }
+  }
+
+  .decision-summary button { display: grid; justify-items: start; gap: 4px; min-width: 0; min-height: 96px; padding: 13px 15px; border: 1px solid var(--mx-border); border-radius: var(--mx-radius-card); background: var(--mx-surface); color: var(--mx-text); text-align: left; cursor: pointer; }
+  .decision-summary button.active { border-color: var(--mx-accent); background: var(--mx-accent-soft); }
+  .decision-summary button span { color: var(--mx-muted); font-size: .78rem; font-weight: 650; }
+  .decision-summary button strong { font-size: 1.65rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .decision-summary button small { color: var(--mx-muted); font-size: .75rem; }
+  .decision-filters button { display: inline-flex; align-items: center; gap: 6px; }
+  .decision-filters button strong { font-size: .72rem; font-variant-numeric: tabular-nums; }
+  .decision-queue-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--mx-border); }
+  .decision-queue-controls label { color: var(--mx-muted); font-size: .75rem; font-weight: 650; }
+  .decision-queue-controls select { max-width: 68%; min-height: 36px; padding: 5px 8px; border: 1px solid var(--mx-border); border-radius: var(--mx-radius-control); background: var(--mx-surface); color: var(--mx-text); font: inherit; font-size: .76rem; }
+  .decision-queue-results { display: flex; justify-content: space-between; gap: 10px; padding: 0 0 8px; color: var(--mx-muted); font-size: .72rem; }
+  .decision-job-card-match { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--mx-muted); font-size: .73rem; }
+  .decision-job-card-match strong { color: var(--mx-text); font-variant-numeric: tabular-nums; }
+  .listing-pill { display: inline-flex; align-items: center; padding: 3px 7px; border: 1px solid var(--mx-border); border-radius: var(--mx-radius-xs); font-size: .69rem; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+  .listing-pill--active { color: var(--mx-success); background: var(--mx-success-soft); }
+  .listing-pill--stale, .listing-pill--unknown { color: var(--mx-warning); background: var(--mx-warning-soft); }
+  .listing-pill--closed { color: var(--mx-danger); background: var(--mx-danger-soft); }
+  .decision-detail-status { display: flex; flex-wrap: wrap; gap: 6px; }
+  .decision-fact-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0; border: 1px solid var(--mx-border); border-radius: var(--mx-radius-control); overflow: hidden; }
+  .decision-fact-grid div { display: grid; gap: 5px; min-width: 0; padding: 10px 11px; border-right: 1px solid var(--mx-border); border-bottom: 1px solid var(--mx-border); }
+  .decision-fact-grid div:nth-child(3n) { border-right: 0; }
+  .decision-fact-grid div:nth-last-child(-n+3) { border-bottom: 0; }
+  .decision-fact-grid dt { color: var(--mx-muted); font-size: .72rem; }
+  .decision-fact-grid dd { margin: 0; font-size: .82rem; font-weight: 650; overflow-wrap: anywhere; }
+  .decision-pass-confirm { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--mx-danger); border-radius: var(--mx-radius-control); background: var(--mx-danger-soft); }
+  .decision-pass-confirm strong { font-size: .83rem; }
+  .decision-pass-confirm p { margin: 3px 0 0; color: var(--mx-muted); font-size: .78rem; }
+  .decision-pass-confirm > div:last-child { display: flex; flex-wrap: wrap; gap: 7px; }
+  @media (max-width: 1050px) {
+    .decision-fact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .decision-fact-grid div:nth-child(3n) { border-right: 1px solid var(--mx-border); }
+    .decision-fact-grid div:nth-child(2n) { border-right: 0; }
+    .decision-fact-grid div:nth-last-child(-n+3) { border-bottom: 1px solid var(--mx-border); }
+    .decision-fact-grid div:nth-last-child(-n+2) { border-bottom: 0; }
+  }
+  @media (max-width: 560px) {
+    .decision-fact-grid { grid-template-columns: minmax(0, 1fr); }
+    .decision-fact-grid div, .decision-fact-grid div:nth-child(2n), .decision-fact-grid div:nth-child(3n),
+    .decision-fact-grid div:nth-last-child(-n+2), .decision-fact-grid div:nth-last-child(-n+3) { border-right: 0; border-bottom: 1px solid var(--mx-border); }
+    .decision-fact-grid div:last-child { border-bottom: 0; }
+    .decision-pass-confirm { flex-direction: column; align-items: stretch; }
+    .decision-pass-confirm > div:last-child { justify-content: flex-end; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .decision-summary button { transition: none; }
   }
 </style>
