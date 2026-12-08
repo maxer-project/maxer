@@ -10,6 +10,7 @@
   export let defaultOpen = false;
 
   let expanded = defaultOpen;
+  let interactedBeforeInitialization = false;
   let contentId = id + '-content';
 
   function preferenceKey() {
@@ -32,6 +33,10 @@
     return defaultOpen;
   }
 
+  function markInteracted() {
+    interactedBeforeInitialization = true;
+  }
+
   function persist(event: Event) {
     const details = event.currentTarget;
     if (!(details instanceof HTMLDetailsElement)) return;
@@ -52,14 +57,14 @@
   }
 
   onMount(() => {
-    expanded = readPreference();
+    if (!interactedBeforeInitialization) expanded = readPreference();
     window.addEventListener('maxer-ui-preferences-change', syncMode);
     return () => window.removeEventListener('maxer-ui-preferences-change', syncMode);
   });
 </script>
 
 <details id={id} class="mx-disclosure" class:mx-disclosure--advanced={tier === 'advanced'} bind:open={expanded} ontoggle={persist}>
-  <summary aria-controls={contentId} aria-expanded={expanded}>
+  <summary aria-controls={contentId} aria-expanded={expanded} onclick={markInteracted}>
     <span class="mx-disclosure-copy">
       <span class="mx-disclosure-title">{title}</span>
       <span class="mx-disclosure-summary">{summary}</span>

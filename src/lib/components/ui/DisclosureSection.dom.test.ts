@@ -55,6 +55,27 @@ describe('DisclosureSection isolated DOM behavior', () => {
     expect(document.querySelector('summary')?.getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('preserves a user toggle made before saved preferences initialize', async () => {
+    window.localStorage.setItem('maxer-disclosure-v1:early-settings', 'closed');
+    renderDisclosure({
+      id: 'early-settings',
+      title: 'Advanced data controls',
+      summary: 'Sensitive workspace operations.',
+      tier: 'advanced'
+    });
+
+    const details = document.querySelector('details');
+    const summary = details?.querySelector('summary');
+    expect(details?.open).toBe(false);
+
+    summary?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await tick();
+
+    expect(details?.open).toBe(true);
+    expect(summary?.getAttribute('aria-expanded')).toBe('true');
+    expect(window.localStorage.getItem('maxer-disclosure-v1:early-settings')).toBe('open');
+  });
+
   it('persists summary toggles and honors interface preference changes', async () => {
     renderDisclosure({
       id: 'keyboard-settings',
