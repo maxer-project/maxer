@@ -46,6 +46,15 @@ function hasOnlyKnownRatings(value: unknown, knownKeys: Set<string>): value is R
   return isRecord(value) && Object.entries(value).every(([key, rating]) => knownKeys.has(key) && isRating(rating));
 }
 
+function hasValidRankingWeights(value: unknown): value is CareerRankingWeights {
+  return isRecord(value) &&
+    Object.keys(value).length === CAREER_RANKING_FACTOR_CODES.size &&
+    Object.entries(value).every(([code, weight]) =>
+      CAREER_RANKING_FACTOR_CODES.has(code) && typeof weight === 'number' && Number.isInteger(weight) && weight >= 0 && weight <= 5
+    ) &&
+    CAREER_RANKING_FACTORS.every((factor) => typeof value[factor.code] === 'number');
+}
+
 export function parseCareerAssessmentDraft(raw: string, now = Date.now()): CareerAssessmentDraft | null {
   let value: unknown;
   try {
@@ -71,12 +80,7 @@ export function parseCareerAssessmentDraft(raw: string, now = Date.now()): Caree
     !Number.isSafeInteger(value.minimumAnnualPay) ||
     Number(value.minimumAnnualPay) < 0 ||
     Number(value.minimumAnnualPay) > 400000 ||
-    !isRecord(value.rankingWeights) ||
-    Object.keys(value.rankingWeights).length !== CAREER_RANKING_FACTOR_CODES.size ||
-    Object.entries(value.rankingWeights).some(([code, weight]) =>
-      !CAREER_RANKING_FACTOR_CODES.has(code) || typeof weight !== 'number' || !Number.isInteger(weight) || weight < 0 || weight > 5
-    ) ||
-    CAREER_RANKING_FACTORS.some((factor) => typeof value.rankingWeights?.[factor.code] !== 'number')
+    !hasValidRankingWeights(value.rankingWeights)
   ) return null;
 
   return {

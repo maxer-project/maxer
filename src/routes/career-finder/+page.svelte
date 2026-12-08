@@ -1058,7 +1058,6 @@
   .career-match-title-row h4 { margin: .15rem 0 .5rem; }
   .career-match-metrics { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: .6rem; color: var(--mx-muted); font-size: .8rem; }
   .career-match-main p { color: var(--mx-muted); margin: .5rem 0 0; font-size: .88rem; }
-  .career-match-arrow { color: var(--mx-muted); font-size: 1.2rem; padding-top: .2rem; }
   @media (max-width: 760px) {
     .career-intro-grid, .career-context-grid, .career-interest-bars, .career-catalog-results, .career-description-results { grid-template-columns: 1fr; }
     .career-catalog-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -1071,7 +1070,6 @@
     .career-rating-options { gap: .25rem; }
     .career-rating-options button { font-size: 12px; }
     .career-match-card { grid-template-columns: 2rem minmax(0,1fr); }
-    .career-match-arrow { display: none; }
     .career-match-title-row, .career-results-heading, .career-results-actions { flex-direction: column; align-items: flex-start; }
   }
 
