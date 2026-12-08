@@ -1,10 +1,12 @@
 <script lang="ts">
   // oxlint-disable unicorn/consistent-function-scoping -- callbacks retain page/session/lifecycle scope or browser serialization context.
+  import { onMount } from 'svelte';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import Card from '#lib/components/ui/Card.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
   import Dialog from '#lib/components/ui/Dialog.svelte';
+  import { CAREER_ASSESSMENT_DRAFT_STORAGE_KEY, parseCareerAssessmentDraft } from '#lib/career-assessment-draft.js';
   import {
     CAREER_EDUCATION_OPTIONS,
     CAREER_INTERESTS,
@@ -46,6 +48,8 @@
   let assessments = data.assessments;
   let started = false;
   let assessmentDraftActive = false;
+  let assessmentDraftStorageReady = false;
+  let assessmentDraftStorageAvailable = true;
   let assessmentExitDialogOpen = false;
   let replaceAssessmentDraftDialogOpen = false;
   let pendingAssessmentStart: { source: typeof assessment; editing: boolean } | null = null;
@@ -70,6 +74,62 @@
   let rankingWeights: CareerRankingWeights = { ...DEFAULT_CAREER_RANKING_WEIGHTS };
   let saving = false;
   let errorMessage = '';
+
+  onMount(() => {
+    let storedDraft: string | null = null;
+    try {
+      storedDraft = window.sessionStorage.getItem(CAREER_ASSESSMENT_DRAFT_STORAGE_KEY);
+    } catch {
+      assessmentDraftStorageAvailable = false;
+    }
+    if (storedDraft) {
+      const draft = parseCareerAssessmentDraft(storedDraft);
+      const assessmentStillExists = !draft?.assessmentId || assessments.some((item) => item.id === draft.assessmentId);
+      if (draft && assessmentStillExists) {
+        step = draft.step;
+        editingAssessmentId = draft.assessmentId;
+        ratings = { ...draft.ratings };
+        workValueRatings = { ...draft.workValueRatings };
+        educationLevel = draft.educationLevel;
+        trainingCommitment = draft.trainingCommitment;
+        minimumAnnualPay = draft.minimumAnnualPay;
+        rankingWeights = { ...draft.rankingWeights };
+        assessmentDraftActive = true;
+        historyNotice = 'An unfinished assessment was restored from this browser tab.';
+      } else {
+        try {
+          window.sessionStorage.removeItem(CAREER_ASSESSMENT_DRAFT_STORAGE_KEY);
+        } catch {
+          assessmentDraftStorageAvailable = false;
+        }
+      }
+    }
+    assessmentDraftStorageReady = true;
+  });
+
+  $: if (assessmentDraftStorageReady) {
+    try {
+      if (assessmentDraftActive) {
+        window.sessionStorage.setItem(CAREER_ASSESSMENT_DRAFT_STORAGE_KEY, JSON.stringify({
+          version: 1,
+          instrumentVersion: CAREER_ASSESSMENT_INSTRUMENT_VERSION,
+          updatedAt: Date.now(),
+          assessmentId: editingAssessmentId,
+          step,
+          ratings,
+          workValueRatings,
+          educationLevel,
+          trainingCommitment,
+          minimumAnnualPay: Math.max(0, Math.min(400000, Math.round(Number(minimumAnnualPay) || 0))),
+          rankingWeights
+        }));
+      } else {
+        window.sessionStorage.removeItem(CAREER_ASSESSMENT_DRAFT_STORAGE_KEY);
+      }
+    } catch {
+      assessmentDraftStorageAvailable = false;
+    }
+  }
   $: assessmentStepCount = CAREER_QUESTION_GROUPS.length + 2;
   const firstCareerQuestionGroup = CAREER_QUESTION_GROUPS[0];
   if (!firstCareerQuestionGroup) throw new Error('Career assessment question groups are not configured.');
@@ -447,7 +507,7 @@
       {#if !data.dataStatus.ready}
         <p class="career-hero-status" role="status">Career assessment data is still syncing. You can explore the occupation library and describe preferred work while the O*NET profiles finish importing.</p>
       {:else if started || assessmentDraftActive}
-        <p class="career-hero-status">Unfinished assessment: {answeredTotal} of {CAREER_TOTAL_QUESTION_COUNT} required responses completed. Your answers remain in this page until submission.</p>
+        <p class="career-hero-status">Unfinished assessment: {answeredTotal} of {CAREER_TOTAL_QUESTION_COUNT} required responses completed. {assessmentDraftStorageAvailable ? 'Answers are saved automatically in this browser tab.' : 'This browser blocks tab storage, so answers are only held while this page remains open.'}</p>
       {:else if assessment}
         <p class="career-hero-status">Latest assessment: {assessment.matches.length} career directions · {new Date(assessment.createdAt).toLocaleDateString()}</p>
       {:else}
@@ -492,6 +552,7 @@
       <div class="career-progress-track" role="progressbar" aria-label="Assessment response completion" aria-valuemin="0" aria-valuemax={CAREER_TOTAL_QUESTION_COUNT} aria-valuenow={Math.min(answeredTotal, CAREER_TOTAL_QUESTION_COUNT)}>
         <span style={'width:' + (answeredTotal / CAREER_TOTAL_QUESTION_COUNT * 100) + '%'}></span>
       </div>
+      <p class="career-assessment-draft-status" role="status">{assessmentDraftStorageAvailable ? 'Draft saved automatically in this browser tab. You can refresh or leave this page and resume later.' : 'Tab storage is unavailable. Keep this page open until you submit to avoid losing your answers.'}</p>
 
       {#if step < CAREER_QUESTION_GROUPS.length}
         <p class="career-scale-hint">1 = Strongly dislike · 2 = Dislike · 3 = Unsure · 4 = Like · 5 = Strongly like</p>
@@ -859,15 +920,15 @@
     {/if}
   </section>
 
-  <Dialog bind:open={assessmentExitDialogOpen} title="Leave this assessment for now?" description="Your unfinished answers will remain in this page while it stays open. They are not saved to assessment history until you submit.">
-    <p>You can resume from the top of this workspace. Reloading or leaving this page will discard the unfinished answers.</p>
+  <Dialog bind:open={assessmentExitDialogOpen} title="Leave this assessment for now?" description={assessmentDraftStorageAvailable ? "Your unfinished answers are saved in this browser tab, but are not added to assessment history until you submit." : "This browser does not allow Maxer to save a tab draft. Leaving or refreshing this page will discard the unfinished answers."}>
+    <p>{assessmentDraftStorageAvailable ? "You can leave this page or refresh and resume while this browser tab remains open. Closing the tab or clearing site data generally removes the draft." : "Keep this page open until you submit if you need to preserve these answers."}</p>
     <div class="job-actions">
       <button class="primary" type="button" onclick={() => assessmentExitDialogOpen = false}>Continue assessment</button>
-      <button class="secondary" type="button" onclick={leaveAssessmentForNow}>Exit for now</button>
+      <button class="secondary" type="button" onclick={leaveAssessmentForNow}>{assessmentDraftStorageAvailable ? 'Exit for now' : 'Exit and discard answers'}</button>
     </div>
   </Dialog>
-  <Dialog bind:open={replaceAssessmentDraftDialogOpen} title="Replace unfinished assessment?" description="Starting a different assessment will discard the unfinished answers currently held in this page.">
-    <p>The new assessment will begin with its own answers. The unfinished answers will not be recoverable after replacement.</p>
+  <Dialog bind:open={replaceAssessmentDraftDialogOpen} title="Replace unfinished assessment?" description="Starting a different assessment replaces the unfinished answers currently held in this page or browser tab.">
+    <p>The new assessment will begin with its own answers. The previous unfinished responses cannot be restored after replacement.</p>
     <div class="job-actions">
       <button class="primary" type="button" onclick={confirmReplaceAssessmentDraft}>Discard draft and continue</button>
       <button class="secondary" type="button" onclick={cancelReplaceAssessmentDraft}>Keep current draft</button>
@@ -952,6 +1013,7 @@
   .career-progress-track, .career-interest-track { overflow: hidden; height: .5rem; background: var(--mx-surface-muted); border-radius: 999px; }
   .career-progress-track > span, .career-interest-track > span { display: block; height: 100%; background: var(--mx-accent); border-radius: inherit; }
   .career-scale-hint { margin: 1.2rem 0 .6rem; color: var(--mx-muted); font-size: .85rem; }
+  .career-assessment-draft-status { margin: .65rem 0 0; color: var(--mx-muted); font-size: .8rem; }
   .career-question-list { display: grid; gap: 1rem; margin-top: 1rem; }
   .career-question { border: 0; border-bottom: 1px solid var(--mx-border); padding: 0 0 1rem; margin: 0; min-width: 0; }
   .career-question legend { font-weight: 650; margin-bottom: .65rem; }
