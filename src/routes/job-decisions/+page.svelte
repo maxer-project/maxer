@@ -205,6 +205,7 @@
   async function saveDecision(decision: JobDecision): Promise<void> {
     if (!selectedJob || saving) return;
     saving = true;
+    confirmingPass = false;
     notice = '';
     errorMessage = '';
     try {
