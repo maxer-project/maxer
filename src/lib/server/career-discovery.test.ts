@@ -62,7 +62,7 @@ function answers(): CareerAssessmentAnswers {
     trainingCommitment: 'four-years',
     minimumAnnualPay: 65000,
     priority: 'interest',
-    rankingWeights: { interest: 5, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 0, resumeSkills: 0 }
+    rankingWeights: { interest: 5, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 0, resumeSkills: 0, workActivities: 0 }
   };
 }
 
