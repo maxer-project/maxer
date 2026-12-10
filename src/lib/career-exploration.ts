@@ -101,7 +101,6 @@ export interface CareerExplorationProfile {
   dealbreakers: CareerExplorationDealbreaker[];
   activityRatings: Record<string, number>;
   knowledgeRatings: Record<string, number>;
-  contextRatings: Record<string, number>;
 }
 
 export const DEFAULT_CAREER_EXPLORATION_PROFILE: CareerExplorationProfile = {
@@ -158,7 +157,7 @@ function validatePreferenceRatings(value: unknown, maximum: number): boolean {
 export function validateCareerExplorationProfile(value: unknown): value is CareerExplorationProfile {
   if (!isRecord(value)) return false;
   const baseKeys = ['stage', 'workModes', 'environment', 'collaboration', 'pace', 'priorities', 'investment', 'timeline', 'dealbreakers'];
-  const optionalKeys = ['activityRatings', 'knowledgeRatings', 'contextRatings'];
+  const optionalKeys = ['activityRatings', 'knowledgeRatings'];
   const keys = Object.keys(value);
   const shapeIsValid = baseKeys.every((key) => Object.hasOwn(value, key)) &&
     keys.every((key) => baseKeys.includes(key) || optionalKeys.includes(key)) &&
@@ -166,7 +165,6 @@ export function validateCareerExplorationProfile(value: unknown): value is Caree
   return shapeIsValid &&
     validatePreferenceRatings(value.activityRatings, 41) &&
     validatePreferenceRatings(value.knowledgeRatings, 33) &&
-    validatePreferenceRatings(value.contextRatings, 57) &&
     typeof value.stage === 'string' && validValues.stage.has(value.stage) &&
     validSelection(value.workModes, validValues.workModes, 3) &&
     typeof value.environment === 'string' && validValues.environment.has(value.environment) &&
