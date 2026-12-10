@@ -38,7 +38,7 @@
 <section class="career-exploration-questions" aria-labelledby="career-exploration-heading">
   <div class="career-exploration-intro">
     <h3 id="career-exploration-heading">Build a more complete career decision profile</h3>
-    <p>These questions look beyond interests: what a good workday feels like, what you need from work, and how much time or money you can invest. You can leave uncertain answers at their defaults. Your answers are saved with this assessment and do not change the official O*NET score.</p>
+    <p>These questions look beyond interests: what a good workday feels like, what you need from work, and how much time or money you can invest. You can leave uncertain answers at their defaults. Your answers are saved with this assessment and inform the decision brief and task examples; they do not change O*NET scoring or the weighted career ranking.</p>
   </div>
   <label class="career-exploration-field">
     <span>Where are you in your career journey?</span>
