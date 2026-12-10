@@ -1093,7 +1093,7 @@ interface RelatedCareer {
   growthPercent: number | null;
 }
 
-export interface CareerEvidenceItem {
+interface CareerEvidenceItem {
   id: string;
   name: string;
   scaleId: string;
@@ -1107,7 +1107,7 @@ export interface CareerEvidenceItem {
   upperCiBound: number | null;
 }
 
-export interface CareerEvidenceGroup {
+interface CareerEvidenceGroup {
   domain: 'abilities' | 'knowledge' | 'essential-skills' | 'education' | 'work-activities' | 'work-context';
   items: CareerEvidenceItem[];
 }
