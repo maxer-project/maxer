@@ -118,6 +118,7 @@ const ONET_FILES = [
   'https://www.onetcenter.org/dl_files/database/db_31_0_csv/knowledge.csv',
   'https://www.onetcenter.org/dl_files/database/db_31_0_csv/essential_skills.csv',
   'https://www.onetcenter.org/dl_files/database/db_31_0_csv/education.csv',
+  'https://www.onetcenter.org/dl_files/database/db_31_0_csv/education_categories.csv',
   'https://www.onetcenter.org/dl_files/database/db_31_0_csv/work_activities.csv',
   'https://www.onetcenter.org/dl_files/database/db_31_0_csv/work_context.csv',
   'https://www.onetcenter.org/dl_files/database/db_31_0_csv/task_ratings.csv',
@@ -306,6 +307,24 @@ export function parseOnetOccupationEvidenceRows(
   });
 }
 
+export interface OnetEducationCategoryRow {
+  elementId: string;
+  scaleId: string;
+  category: number;
+  description: string;
+}
+
+export function parseOnetEducationCategoryRows(csv: string): OnetEducationCategoryRow[] {
+  return records(csv).flatMap((row) => {
+    const elementId = getField(row, ['element id']);
+    const scaleId = getField(row, ['scale id']).toUpperCase();
+    const category = optionalFiniteNumber(getField(row, ['category']));
+    const description = getField(row, ['category description']);
+    if (!elementId || !scaleId || category === null || !Number.isInteger(category) || !description) return [];
+    return [{ elementId, scaleId, category, description }];
+  });
+}
+
 export function parseOnetTaskRows(csv: string): Array<{ code: string; id: string; text: string; type: string }> {
   return records(csv).map((row) => ({
     code: getField(row, ['o*net-soc code', 'onet-soc code']),
@@ -338,17 +357,18 @@ export async function syncOnetDatabase(): Promise<{
   workValues: number;
   occupationEvidence: number;
   workActivities: number;
+  educationCategories: number;
 }> {
   const [
     occupationCsv, titleCsv, relatedCsv, interestCsv, jobZoneCsv,
     transferableSkillCsv, softwareSkillCsv, taskCsv, abilitiesCsv,
-    knowledgeCsv, essentialSkillsCsv, educationCsv, workActivitiesCsv,
+    knowledgeCsv, essentialSkillsCsv, educationCsv, educationCategoriesCsv, workActivitiesCsv,
     workContextCsv, taskRatingsCsv, workValueCsv
   ] = await Promise.all(ONET_FILES.map(downloadOnet));
   if ([
     occupationCsv, titleCsv, relatedCsv, interestCsv, jobZoneCsv,
     transferableSkillCsv, softwareSkillCsv, taskCsv, abilitiesCsv,
-    knowledgeCsv, essentialSkillsCsv, educationCsv, workActivitiesCsv,
+    knowledgeCsv, essentialSkillsCsv, educationCsv, educationCategoriesCsv, workActivitiesCsv,
     workContextCsv, taskRatingsCsv, workValueCsv
   ].some((item) => !item)) {
     throw new Error('O*NET data download returned an incomplete file set.');
@@ -378,6 +398,7 @@ export async function syncOnetDatabase(): Promise<{
   const softwareSkillRows = parseOnetSoftwareSkillRows(softwareSkillCsv);
   const tasks = parseOnetTaskRows(taskCsv);
   const workValueRows = parseOnetWorkValueRows(workValueCsv);
+  const educationCategoryRows = parseOnetEducationCategoryRows(educationCategoriesCsv);
   const occupationEvidence = [
     ...parseOnetOccupationEvidenceRows(abilitiesCsv, 'abilities'),
     ...parseOnetOccupationEvidenceRows(knowledgeCsv, 'knowledge'),
@@ -389,11 +410,11 @@ export async function syncOnetDatabase(): Promise<{
   ];
 
   if (
-    occupations.length < 800 || titles.length < 10000 || related.length < 5000 ||
+    occupations.length < 1000 || titles.length < 50000 || related.length < 15000 ||
     interestRows.length < 4000 || jobZoneRows.length < 800 ||
     transferableSkillRows.length < 15000 || softwareSkillRows.length < 20000 ||
     tasks.length < 15000 || workValueRows.length < 4000 ||
-    occupationEvidence.length < 200000
+    occupationEvidence.length < 650000 || educationCategoryRows.length < 20
   ) {
     throw new Error('O*NET row-count validation failed; existing taxonomy and career data were not changed.');
   }
@@ -415,13 +436,14 @@ export async function syncOnetDatabase(): Promise<{
     validInterests.length < 4000 || validJobZones.length < 800 ||
     validTransferableSkills.length < 15000 || validSoftwareSkills.length < 20000 ||
     validTasks.length < 15000 || validWorkValues.length < 4000 ||
-    validEvidence.length < 200000 || workActivities < 30000
+    validEvidence.length < 650000 || workActivities < 70000
   ) {
     throw new Error('O*NET evidence did not match enough occupation records; existing data was not changed.');
   }
 
   const client = getDatabase().sqlite;
   client.transaction(() => {
+    client.prepare('DELETE FROM onet_education_categories').run();
     client.prepare('DELETE FROM onet_occupation_evidence').run();
     client.prepare('DELETE FROM onet_related_occupations').run();
     client.prepare('DELETE FROM onet_job_titles').run();
@@ -469,6 +491,11 @@ export async function syncOnetDatabase(): Promise<{
     const addWorkValue = client.prepare('INSERT INTO onet_work_values(occupation_code,value_code,value_score) VALUES(?,?,?)');
     for (const item of validWorkValues) addWorkValue.run(item.code, item.value, item.score);
 
+    const addEducationCategory = client.prepare('INSERT INTO onet_education_categories(element_id,scale_id,category,category_description) VALUES(?,?,?,?)');
+    for (const item of educationCategoryRows) {
+      addEducationCategory.run(item.elementId, item.scaleId, item.category, item.description);
+    }
+
     const addEvidence = client.prepare(
       'INSERT OR REPLACE INTO onet_occupation_evidence(occupation_code,domain,element_id,element_name,scale_id,scale_name,category,data_value,sample_size,standard_error,lower_ci_bound,upper_ci_bound,recommend_suppress,not_relevant,date_updated,domain_source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
     );
@@ -496,7 +523,8 @@ export async function syncOnetDatabase(): Promise<{
     tasks: validTasks.length,
     workValues: validWorkValues.length,
     occupationEvidence: validEvidence.length,
-    workActivities
+    workActivities,
+    educationCategories: educationCategoryRows.length
   };
 }
 
