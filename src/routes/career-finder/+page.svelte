@@ -399,7 +399,7 @@
       trainingCommitment,
       minimumAnnualPay: Math.max(0, Math.min(400000, Math.round(Number(minimumAnnualPay) || 0))),
       rankingWeights: { ...rankingWeights },
-      explorationProfile: { ...explorationProfile, workModes: [...explorationProfile.workModes], priorities: [...explorationProfile.priorities], dealbreakers: [...explorationProfile.dealbreakers], activityRatings: { ...explorationProfile.activityRatings }, knowledgeRatings: { ...explorationProfile.knowledgeRatings }, contextRatings: { ...explorationProfile.contextRatings } }
+      explorationProfile: { ...explorationProfile, workModes: [...explorationProfile.workModes], priorities: [...explorationProfile.priorities], dealbreakers: [...explorationProfile.dealbreakers], activityRatings: { ...explorationProfile.activityRatings }, knowledgeRatings: { ...explorationProfile.knowledgeRatings } }
     };
     saving = true;
     errorMessage = '';
@@ -628,7 +628,7 @@
             <small>Optional target used when earning potential has a nonzero ranking weight. Without a target, Maxer uses relative national median-wage position.</small>
           </label>
         </div>
-        <CareerExplorationQuestions bind:value={explorationProfile} activityOptions={data.careerActivityOptions} knowledgeOptions={data.careerKnowledgeOptions} contextOptions={data.careerContextOptions} />
+        <CareerExplorationQuestions bind:value={explorationProfile} activityOptions={data.careerActivityOptions} knowledgeOptions={data.careerKnowledgeOptions} />
         <section class="career-ranking-controls" aria-labelledby="career-ranking-heading">
           <div>
             <h3 id="career-ranking-heading">Control how Maxer ranks your suggestions</h3>
