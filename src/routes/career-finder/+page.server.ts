@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { CAREER_CATEGORIES, getCareerAssessmentHistory, getCareerDataStatus, searchCareerCatalog, type CareerCatalogFilters } from '#lib/server/career-discovery.js';
+import { CAREER_CATEGORIES, getCareerAssessmentHistory, getCareerActivityOptions, getCareerDataStatus, searchCareerCatalog, type CareerCatalogFilters } from '#lib/server/career-discovery.js';
 import { getNationalLaborMarketData } from '#lib/server/labor-market.js';
 import { listCareerWorkspaces } from '#lib/server/career-workspace.js';
 import type { PageServerLoad } from './$types.js';
@@ -27,6 +27,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     assessment: getCareerAssessmentHistory(1)[0] ?? null,
     assessments: getCareerAssessmentHistory(100),
     dataStatus: getCareerDataStatus(),
+    careerActivityOptions: getCareerActivityOptions(),
     catalog: searchCareerCatalog(filters),
     catalogFilters: filters,
     careerCategories: CAREER_CATEGORIES,
