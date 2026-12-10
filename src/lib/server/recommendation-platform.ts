@@ -314,7 +314,7 @@ interface OnetEducationCategoryRow {
   description: string;
 }
 
-function parseOnetEducationCategoryRows(csv: string): OnetEducationCategoryRow[] {
+export function parseOnetEducationCategoryRows(csv: string): OnetEducationCategoryRow[] {
   return records(csv).flatMap((row) => {
     const elementId = getField(row, ['element id']);
     const scaleId = getField(row, ['scale id']).toUpperCase();
