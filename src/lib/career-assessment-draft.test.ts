@@ -44,6 +44,9 @@ describe('career assessment drafts', () => {
     expect(parseCareerAssessmentDraft(JSON.stringify({ ...draft, ratings: { 'ip-01': 6 } }), now)).toBeNull();
     expect(parseCareerAssessmentDraft(JSON.stringify({ ...draft, workValueRatings: { invented: 3 } }), now)).toBeNull();
     expect(parseCareerAssessmentDraft(JSON.stringify({ ...draft, rankingWeights: { ...draft.rankingWeights, interest: 7 } }), now)).toBeNull();
+    const previousWeights = { ...draft.rankingWeights } as Record<string, number>;
+    delete previousWeights.knowledge;
+    expect(parseCareerAssessmentDraft(JSON.stringify({ ...draft, rankingWeights: previousWeights }), now)).not.toBeNull();
     expect(parseCareerAssessmentDraft(JSON.stringify({ ...draft, explorationProfile: { ...draft.explorationProfile, workModes: ['invented'] } }), now)).toBeNull();
   });
 
