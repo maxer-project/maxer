@@ -469,7 +469,7 @@ export function normalizeCareerAssessmentAnswers(answers: CareerAssessmentAnswer
     workValues,
     priority: answers.priority ?? 'interest',
     rankingWeights: normalizeCareerRankingWeights(answers.rankingWeights, answers.priority ?? 'interest'),
-    ...(answers.explorationProfile ? { explorationProfile: { ...answers.explorationProfile, activityRatings: answers.explorationProfile.activityRatings ?? {} } } : {})
+    ...(answers.explorationProfile ? { explorationProfile: { ...answers.explorationProfile, activityRatings: answers.explorationProfile.activityRatings ?? {}, knowledgeRatings: answers.explorationProfile.knowledgeRatings ?? {} } } : {})
   };
 }
 
