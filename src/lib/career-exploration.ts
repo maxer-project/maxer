@@ -149,7 +149,7 @@ export function validateCareerExplorationProfile(value: unknown): value is Caree
   const activityRatingsValid = value.activityRatings === undefined || (
     isRecord(value.activityRatings) && Object.keys(value.activityRatings).length <= 41 &&
     Object.entries(value.activityRatings).every(([id, rating]) =>
-      /^\\d\\.[A-Za-z]\\.\\d\\.[A-Za-z]\\.\\d+$/.test(id) &&
+      /^\d\.[A-Za-z]\.\d\.[A-Za-z]\.\d+$/.test(id) &&
       typeof rating === 'number' && Number.isInteger(rating) && rating >= 1 && rating <= 5
     )
   );
