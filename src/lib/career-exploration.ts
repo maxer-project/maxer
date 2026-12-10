@@ -224,7 +224,7 @@ export function findCareerWorkStyleEvidence(
 ): number | null {
   if (!preferences) return null;
   const preferenceEntries = Object.entries(preferences).filter(([, rating]) =>
-    Number.isInteger(rating) && rating >= 1 && rating <= 5
+    Number.isInteger(rating) && rating >= 1 && rating <= 5 && rating !== 3
   );
   if (preferenceEntries.length < 3) return null;
   const comparisons = preferenceEntries.flatMap(([id, rating]) => {
