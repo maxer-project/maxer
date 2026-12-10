@@ -84,6 +84,11 @@ type CareerExplorationInvestment = OptionValue<typeof CAREER_EXPLORATION_OPTIONS
 type CareerExplorationTimeline = OptionValue<typeof CAREER_EXPLORATION_OPTIONS.timeline>;
 type CareerExplorationDealbreaker = OptionValue<typeof CAREER_EXPLORATION_OPTIONS.dealbreakers>;
 
+export interface CareerActivityOption {
+  id: string;
+  label: string;
+}
+
 export interface CareerExplorationProfile {
   stage: CareerExplorationStage;
   workModes: CareerWorkMode[];
@@ -94,6 +99,7 @@ export interface CareerExplorationProfile {
   investment: CareerExplorationInvestment;
   timeline: CareerExplorationTimeline;
   dealbreakers: CareerExplorationDealbreaker[];
+  activityRatings: Record<string, number>;
 }
 
 export const DEFAULT_CAREER_EXPLORATION_PROFILE: CareerExplorationProfile = {
@@ -105,7 +111,8 @@ export const DEFAULT_CAREER_EXPLORATION_PROFILE: CareerExplorationProfile = {
   priorities: [],
   investment: 'open',
   timeline: 'undecided',
-  dealbreakers: []
+  dealbreakers: [],
+  activityRatings: {}
 };
 
 const optionValues = <T extends readonly { value: string }[]>(options: T): Set<string> =>
@@ -136,9 +143,19 @@ function validSelection(value: unknown, allowed: Set<string>, maximum: number): 
 
 export function validateCareerExplorationProfile(value: unknown): value is CareerExplorationProfile {
   if (!isRecord(value)) return false;
-  const expectedKeys = ['stage', 'workModes', 'environment', 'collaboration', 'pace', 'priorities', 'investment', 'timeline', 'dealbreakers'];
-  return Object.keys(value).length === expectedKeys.length &&
-    expectedKeys.every((key) => Object.hasOwn(value, key)) &&
+  const legacyKeys = ['stage', 'workModes', 'environment', 'collaboration', 'pace', 'priorities', 'investment', 'timeline', 'dealbreakers'];
+  const currentKeys = [...legacyKeys, 'activityRatings'];
+  const keys = Object.keys(value);
+  const activityRatingsValid = value.activityRatings === undefined || (
+    isRecord(value.activityRatings) && Object.keys(value.activityRatings).length <= 41 &&
+    Object.entries(value.activityRatings).every(([id, rating]) =>
+      /^\\d\\.[A-Za-z]\\.\\d\\.[A-Za-z]\\.\\d+$/.test(id) &&
+      typeof rating === 'number' && Number.isInteger(rating) && rating >= 1 && rating <= 5
+    )
+  );
+  return (keys.length === legacyKeys.length && legacyKeys.every((key) => Object.hasOwn(value, key) || key === 'activityRatings') ||
+    keys.length === currentKeys.length && currentKeys.every((key) => Object.hasOwn(value, key))) &&
+    activityRatingsValid &&
     typeof value.stage === 'string' && validValues.stage.has(value.stage) &&
     validSelection(value.workModes, validValues.workModes, 3) &&
     typeof value.environment === 'string' && validValues.environment.has(value.environment) &&
@@ -190,3 +207,25 @@ export function findCareerWorkStyleEvidence(
     return task ? [{ mode, task: task.text }] : [];
   }).slice(0, 3);
 }
+\nexport function calculateWorkActivitySimilarity(
+  preferences: Record<string, number> | undefined,
+  occupationActivities: Readonly<Record<string, number>>
+): number | null {
+  if (!preferences) return null;
+  const preferenceEntries = Object.entries(preferences).filter(([, rating]) =>
+    Number.isInteger(rating) && rating >= 1 && rating <= 5
+  );
+  if (preferenceEntries.length < 3) return null;
+  const comparisons = preferenceEntries.flatMap(([id, rating]) => {
+    const importance = occupationActivities[id];
+    return Number.isFinite(importance) && importance >= 1 && importance <= 5
+      ? [{ preference: rating, importance }]
+      : [];
+  });
+  if (comparisons.length < 3 || comparisons.length / preferenceEntries.length < 0.5) return null;
+  const meanDifference = comparisons.reduce((total, item) =>
+    total + Math.abs(item.preference - item.importance) / 4, 0
+  ) / comparisons.length;
+  return Math.round((1 - meanDifference) * 100);
+}
+
