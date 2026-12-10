@@ -3,7 +3,6 @@ import {
   CAREER_EXPLORATION_OPTIONS,
   DEFAULT_CAREER_EXPLORATION_PROFILE,
   calculateContextSimilarity,
-  calculateContextSimilarity,
   calculateKnowledgeSimilarity,
   calculateWorkActivitySimilarity,
   findCareerWorkStyleEvidence,
