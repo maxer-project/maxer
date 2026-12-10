@@ -87,6 +87,7 @@ beforeAll(() => {
   const addJobZone = client.prepare('INSERT INTO onet_occupation_job_zones(occupation_code,job_zone) VALUES(?,?)');
   const addTransferableSkill = client.prepare('INSERT INTO onet_occupation_transferable_skills(occupation_code,element_id,skill_name,importance_score,level_score) VALUES(?,?,?,?,?)');
   const addSoftwareSkill = client.prepare('INSERT INTO onet_occupation_software_skills(occupation_code,element_id,software_skill,hot_technology,in_demand) VALUES(?,?,?,?,?)');
+  const addEducationCategory = client.prepare('INSERT INTO onet_education_categories(element_id,scale_id,category,category_description) VALUES(?,?,?,?)');
   const addOccupationEvidence = client.prepare('INSERT INTO onet_occupation_evidence(occupation_code,domain,element_id,element_name,scale_id,scale_name,category,data_value,sample_size,standard_error,lower_ci_bound,upper_ci_bound,recommend_suppress,not_relevant,date_updated,domain_source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
   const addResumeProfile = client.prepare('INSERT INTO resume_profiles(id,source_resume_id,profile_json,confirmed_at) VALUES(1,NULL,?,?)');
   const addResumeSkill = client.prepare("INSERT INTO resume_profile_entries(id,profile_id,source_resume_id,section,entry_type,group_id,sort_order,category,title,organization,start_date,end_date,value,source_text,evidence_hash,updated_at) VALUES(?,1,NULL,'skills','skill',NULL,?,NULL,NULL,NULL,NULL,NULL,?,?,?,?)");
@@ -376,6 +377,27 @@ describe('Find My Career data and API', () => {
     expect(payload.assessment.matches[0]?.interestFit).toBeDefined();
     expect(payload.assessment.matches[0]?.interestCorrelation).toBeDefined();
     removeSavedCareerAssessment(payload.assessment.id);
+  });
+
+  it('shows occupation evidence with readable education categories and quality metadata', () => {
+    const detail = getCareerDetail('10-1000.01');
+    expect(detail?.occupationEvidence).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        domain: 'education',
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            id: '2.D.1',
+            category: 6,
+            categoryDescription: 'Bachelor degree',
+            dataValue: 62,
+            sampleSize: 30,
+            lowerCiBound: 61,
+            upperCiBound: 63
+          })
+        ])
+      })
+    ]));
+    expect(detail?.occupationEvidence.some((group) => group.domain === 'abilities')).toBe(false);
   });
 
   it('exposes current work activity options only from unsuppressed O*NET importance rows', () => {
