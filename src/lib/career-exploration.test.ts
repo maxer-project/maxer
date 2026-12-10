@@ -57,6 +57,13 @@ describe('career exploration profile', () => {
       '4.A.1.a.1': 5, '4.A.1.a.2': 4
     })).toBeNull();
     expect(calculateWorkActivitySimilarity(preferences, { '4.A.1.a.1': 5 })).toBeNull();
+    expect(calculateWorkActivitySimilarity({
+      '4.A.1.a.1': 3, '4.A.1.a.2': 3, '4.A.1.a.3': 3,
+      '4.A.1.a.4': 5, '4.A.1.a.5': 4
+    }, {
+      '4.A.1.a.1': 3, '4.A.1.a.2': 3, '4.A.1.a.3': 3,
+      '4.A.1.a.4': 5, '4.A.1.a.5': 4
+    })).toBeNull();
   });
 
   it('validates and compares subject preferences with occupation knowledge ratings', () => {
