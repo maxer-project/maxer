@@ -20,7 +20,7 @@ interface GuestProfileMarker {
   bootEpochMs: number;
 }
 
-export function getSystemBootEpochMs(now = Date.now(), uptimeSeconds = uptime()): number {
+function getSystemBootEpochMs(now = Date.now(), uptimeSeconds = uptime()): number {
   return now - uptimeSeconds * 1000;
 }
 
