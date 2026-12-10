@@ -795,7 +795,7 @@
           <li>Save multiple assessments, revisit older results, or edit a previous answer set.</li>
         </ul>
         <button class="primary" type="button" disabled={!data.dataStatus.ready} onclick={startOrResumeAssessment}>{assessmentDraftActive ? 'Resume unfinished assessment' : 'Start career assessment'}</button>
-        <p class="fine-print">No career knowledge required · Private local assessment history</p>
+        <p class="fine-print">No career knowledge required · Assessment history is saved locally</p>
       </Card>
       <Card padding="lg">
         <h3>What Maxer evaluates</h3>
