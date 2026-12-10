@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_CAREER_EXPLORATION_PROFILE } from './career-exploration.js';
 import {
   CAREER_ASSESSMENT_INSTRUMENT_VERSION,
   CAREER_INTERESTS,
@@ -61,6 +62,8 @@ describe('Find My Career assessment', () => {
   it('validates current and legacy answer formats without accepting unknown items', () => {
     const answers = completeAnswers();
     expect(validateCareerAssessmentAnswers(answers)).toBe(true);
+    expect(validateCareerAssessmentAnswers({ ...answers, explorationProfile: DEFAULT_CAREER_EXPLORATION_PROFILE })).toBe(true);
+    expect(validateCareerAssessmentAnswers({ ...answers, explorationProfile: { ...DEFAULT_CAREER_EXPLORATION_PROFILE, workModes: ['invented'] } })).toBe(false);
     expect(validateCareerAssessmentAnswers({ ...answers, ratings: { ...answers.ratings, unknown: 5 } })).toBe(false);
     expect(validateCareerAssessmentAnswers({ ...answers, ratings: { ...answers.ratings, 'ip-01': 6 } })).toBe(false);
     expect(validateCareerAssessmentAnswers({ ...answers, instrumentVersion: 3 })).toBe(false);

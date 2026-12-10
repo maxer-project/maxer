@@ -1,3 +1,4 @@
+import { validateCareerExplorationProfile, type CareerExplorationProfile } from './career-exploration.js';
 import {
   CAREER_ASSESSMENT_INSTRUMENT_VERSION,
   CAREER_EDUCATION_OPTIONS,
@@ -32,6 +33,7 @@ export interface CareerAssessmentDraft {
   trainingCommitment: CareerTrainingCommitment;
   minimumAnnualPay: number;
   rankingWeights: CareerRankingWeights;
+  explorationProfile?: CareerExplorationProfile;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -80,7 +82,8 @@ export function parseCareerAssessmentDraft(raw: string, now = Date.now()): Caree
     !Number.isSafeInteger(value.minimumAnnualPay) ||
     Number(value.minimumAnnualPay) < 0 ||
     Number(value.minimumAnnualPay) > 400000 ||
-    !hasValidRankingWeights(value.rankingWeights)
+    !hasValidRankingWeights(value.rankingWeights) ||
+    (value.explorationProfile !== undefined && !validateCareerExplorationProfile(value.explorationProfile))
   ) return null;
 
   return {
@@ -94,6 +97,7 @@ export function parseCareerAssessmentDraft(raw: string, now = Date.now()): Caree
     educationLevel: value.educationLevel as CareerEducationLevel,
     trainingCommitment: value.trainingCommitment as CareerTrainingCommitment,
     minimumAnnualPay: Number(value.minimumAnnualPay),
-    rankingWeights: value.rankingWeights as CareerRankingWeights
+    rankingWeights: value.rankingWeights as CareerRankingWeights,
+    ...(value.explorationProfile === undefined ? {} : { explorationProfile: value.explorationProfile as CareerExplorationProfile })
   };
 }

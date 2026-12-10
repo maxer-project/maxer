@@ -1,3 +1,5 @@
+import { validateCareerExplorationProfile, type CareerExplorationProfile } from './career-exploration.js';
+
 export const CAREER_INTERESTS = [
   { code: 'R', label: 'Realistic', description: 'Hands-on work with tools, equipment, materials, or the outdoors.' },
   { code: 'I', label: 'Investigative', description: 'Research, analysis, science, and solving complex problems.' },
@@ -397,6 +399,7 @@ export interface CareerAssessmentAnswers {
   minimumAnnualPay: number;
   priority?: CareerPriority;
   rankingWeights?: CareerRankingWeights;
+  explorationProfile?: CareerExplorationProfile;
 }
 
 export type CareerInterestProfile = Record<CareerInterestCode, number>;
@@ -424,6 +427,8 @@ export function validateCareerAssessmentAnswers(value: unknown): value is Career
     CAREER_WORK_VALUES.every((item) => Number.isInteger((workValues as Record<string, unknown>)[item.code]) &&
       Number((workValues as Record<string, unknown>)[item.code]) >= 1 &&
       Number((workValues as Record<string, unknown>)[item.code]) <= 5));
+  const explorationProfile = input.explorationProfile;
+  const validExplorationProfile = explorationProfile === undefined || validateCareerExplorationProfile(explorationProfile);
   const rankingWeights = input.rankingWeights;
   const validRankingWeights = rankingWeights === undefined || Boolean(rankingWeights &&
     typeof rankingWeights === 'object' && !Array.isArray(rankingWeights) &&
@@ -437,6 +442,7 @@ export function validateCareerAssessmentAnswers(value: unknown): value is Career
     Object.keys(rankingWeights).every((code) => CAREER_RANKING_FACTORS.some((factor) => factor.code === code)) &&
     CAREER_RANKING_FACTORS.some(({ code }) => Number((rankingWeights as Record<string, unknown>)[code] ?? 0) > 0));
   return validWorkValues &&
+    validExplorationProfile &&
     validRankingWeights &&
     validEducation.has(input.educationLevel as CareerEducationLevel) &&
     validTraining.has(input.trainingCommitment as CareerTrainingCommitment) &&
@@ -445,7 +451,7 @@ export function validateCareerAssessmentAnswers(value: unknown): value is Career
     Number.isInteger(input.minimumAnnualPay) &&
     input.minimumAnnualPay >= 0 &&
     input.minimumAnnualPay <= 400000 &&
-    Object.keys(input).every((key) => ['instrumentVersion', 'ratings', 'workValues', 'educationLevel', 'trainingCommitment', 'minimumAnnualPay', 'priority', 'rankingWeights'].includes(key));
+    Object.keys(input).every((key) => ['instrumentVersion', 'ratings', 'workValues', 'educationLevel', 'trainingCommitment', 'minimumAnnualPay', 'priority', 'rankingWeights', 'explorationProfile'].includes(key));
 }
 
 export function normalizeCareerAssessmentAnswers(answers: CareerAssessmentAnswers): CareerAssessmentAnswers {

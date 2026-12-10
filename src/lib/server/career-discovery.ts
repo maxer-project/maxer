@@ -17,6 +17,7 @@ import {
   type CareerAssessmentAnswers,
   type CareerInterestProfile
 } from '#lib/career-assessment.js';
+import { findCareerWorkStyleEvidence, type CareerWorkStyleEvidence } from '#lib/career-exploration.js';
 import { getDatabase } from './db/index.js';
 
 interface MarketOccupation {
@@ -74,6 +75,7 @@ interface CareerMatch {
   highlights: string[];
   rankingFactors?: Record<CareerRankingFactor, number | null>;
   rankingCoverage?: number;
+  workStyleEvidence?: CareerWorkStyleEvidence[];
 }
 export interface SavedCareerAssessment {
   id: string;
@@ -615,7 +617,8 @@ function rankCareerMatches(answers: CareerAssessmentAnswers, ownerId: number): C
       typicalEducation: occupationMarket?.typicalEducation ?? null,
       relatedWorkExperience: occupationMarket?.relatedWorkExperience ?? null,
       typicalOnTheJobTraining: occupationMarket?.typicalOnTheJobTraining ?? null,
-      highlights: highlightsFor(profile, person, occupationMarket, fit, workValueFit)
+      highlights: highlightsFor(profile, person, occupationMarket, fit, workValueFit),
+      workStyleEvidence: findCareerWorkStyleEvidence(answers.explorationProfile, profile.tasks)
     };
   });
   if (isOfficialShortForm) {

@@ -6,6 +6,9 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
   import Dialog from '#lib/components/ui/Dialog.svelte';
+  import CareerExplorationQuestions from '#lib/components/career/CareerExplorationQuestions.svelte';
+  import CareerExplorationSummary from '#lib/components/career/CareerExplorationSummary.svelte';
+  import { DEFAULT_CAREER_EXPLORATION_PROFILE, CAREER_EXPLORATION_OPTIONS, type CareerExplorationProfile } from '#lib/career-exploration.js';
   import { CAREER_ASSESSMENT_DRAFT_STORAGE_KEY, parseCareerAssessmentDraft } from '#lib/career-assessment-draft.js';
   import {
     CAREER_EDUCATION_OPTIONS,
@@ -72,6 +75,7 @@
   let trainingCommitment: CareerTrainingCommitment = 'open';
   let minimumAnnualPay = 0;
   let rankingWeights: CareerRankingWeights = { ...DEFAULT_CAREER_RANKING_WEIGHTS };
+  let explorationProfile: CareerExplorationProfile = { ...DEFAULT_CAREER_EXPLORATION_PROFILE, workModes: [], priorities: [], dealbreakers: [] };
   let saving = false;
   let errorMessage = '';
 
@@ -94,6 +98,7 @@
         trainingCommitment = draft.trainingCommitment;
         minimumAnnualPay = draft.minimumAnnualPay;
         rankingWeights = { ...draft.rankingWeights };
+        explorationProfile = draft.explorationProfile ?? { ...DEFAULT_CAREER_EXPLORATION_PROFILE, workModes: [], priorities: [], dealbreakers: [] };
         assessmentDraftActive = true;
         historyNotice = 'An unfinished assessment was restored from this browser tab.';
       } else {
@@ -121,7 +126,8 @@
           educationLevel,
           trainingCommitment,
           minimumAnnualPay: Math.max(0, Math.min(400000, Math.round(Number(minimumAnnualPay) || 0))),
-          rankingWeights
+          rankingWeights,
+          explorationProfile
         }));
       } else {
         window.sessionStorage.removeItem(CAREER_ASSESSMENT_DRAFT_STORAGE_KEY);
@@ -200,6 +206,7 @@
     trainingCommitment = source.answers.trainingCommitment;
     minimumAnnualPay = source.answers.minimumAnnualPay;
     rankingWeights = normalizeCareerRankingWeights(source.answers.rankingWeights, source.answers.priority ?? 'interest');
+    explorationProfile = source.answers.explorationProfile ?? { ...DEFAULT_CAREER_EXPLORATION_PROFILE, workModes: [], priorities: [], dealbreakers: [] };
     editingAssessmentId = source.id;
     step = CAREER_QUESTION_GROUPS.length + 1;
     assessmentDraftActive = true;
@@ -217,6 +224,7 @@
       trainingCommitment = source.answers.trainingCommitment;
       minimumAnnualPay = source.answers.minimumAnnualPay;
       rankingWeights = normalizeCareerRankingWeights(source.answers.rankingWeights, source.answers.priority ?? 'interest');
+      explorationProfile = source.answers.explorationProfile ?? { ...DEFAULT_CAREER_EXPLORATION_PROFILE, workModes: [], priorities: [], dealbreakers: [] };
     } else {
       educationLevel = 'high-school';
       trainingCommitment = 'open';
@@ -225,6 +233,7 @@
       rankingWeights = previousAssessment
         ? normalizeCareerRankingWeights(previousAssessment.answers.rankingWeights, previousAssessment.answers.priority ?? 'interest')
         : { ...DEFAULT_CAREER_RANKING_WEIGHTS };
+      explorationProfile = { ...DEFAULT_CAREER_EXPLORATION_PROFILE, workModes: [], priorities: [], dealbreakers: [] };
     }
     editingAssessmentId = editing && source && hasCurrentInstrument ? source.id : null;
     if (source && !hasCurrentInstrument) historyNotice = 'This result used the earlier Maxer survey. Its history is preserved; retaking now starts the 60-item O*NET Short Form as a new entry.';
@@ -382,7 +391,8 @@
       educationLevel,
       trainingCommitment,
       minimumAnnualPay: Math.max(0, Math.min(400000, Math.round(Number(minimumAnnualPay) || 0))),
-      rankingWeights: { ...rankingWeights }
+      rankingWeights: { ...rankingWeights },
+      explorationProfile: { ...explorationProfile, workModes: [...explorationProfile.workModes], priorities: [...explorationProfile.priorities], dealbreakers: [...explorationProfile.dealbreakers] }
     };
     saving = true;
     errorMessage = '';
@@ -483,23 +493,23 @@
 
 <svelte:head>
   <title>Find My Career · Maxer</title>
-  <meta name="description" content="Explore career paths matched to your interests, education plans, and priorities." />
+  <meta name="description" content="Not sure what career to choose? Explore work that fits your interests, priorities, constraints, and realistic education investment." />
 </svelte:head>
 
 <main class="content standalone career-finder-page">
-  <PageHeader title="Find My Career" description="A practical career exploration workspace built around your interests, the work you want to do, and real occupation and labor-market data." />
+  <PageHeader title="Find My Career" description="A structured way to find career directions worth investigating before you invest years, tuition, and effort." />
   <section class="career-hero" aria-labelledby="career-hero-title">
     <div class="career-hero-copy">
-      <p class="eyebrow">CAREER DISCOVERY WORKSPACE</p>
-      <h2 id="career-hero-title">Find work that fits the way you want to work.</h2>
-      <p>Start with a structured interest profile, describe the work you want, or explore occupations directly. Compare practical requirements and national outlook before choosing what to investigate next.</p>
+      <h2 id="career-hero-title">Not sure what career to choose? Find a direction worth testing.</h2>
+      <p>You do not need a job title or a five-year plan. Map the work that engages you, the life you need, and the training you can realistically invest in. Then compare real occupations, pay, preparation, and outlook before making a commitment.</p>
+      <p class="career-hero-flow">Interest patterns · Real tasks · Training routes · Low-cost experiments</p>
       <div class="career-hero-actions">
         {#if started}
           <a class="primary" href="#career-assessment">Continue assessment</a>
         {:else if assessmentDraftActive}
           <button class="primary" type="button" onclick={startOrResumeAssessment}>Resume unfinished assessment</button>
         {:else}
-          <button class="primary" type="button" disabled={!data.dataStatus.ready} onclick={startOrResumeAssessment}>Start 60-activity assessment</button>
+          <button class="primary" type="button" disabled={!data.dataStatus.ready} onclick={startOrResumeAssessment}>Explore career directions</button>
         {/if}
         <a class="secondary" href="#career-describe">Describe preferred work</a>
         <a class="secondary" href="#career-catalog">Browse occupations</a>
@@ -513,11 +523,6 @@
       {:else}
         <p class="career-hero-status">No assessment saved yet. Your first completed assessment will appear in your private history.</p>
       {/if}
-    </div>
-    <div class="career-hero-stats" aria-label="Career workspace summary">
-      <div><strong>{data.dataStatus.occupations.toLocaleString()}</strong><span>O*NET profiles loaded</span></div>
-      <div><strong>{assessments.length}</strong><span>Saved assessments</span></div>
-      <div><strong>{savedCareers.length}/12</strong><span>Careers in comparison</span></div>
     </div>
   </section>
   <nav class="career-section-nav" aria-label="Find My Career sections">
@@ -544,8 +549,8 @@
       <div class="career-assessment-heading">
         <div>
           <p class="eyebrow">STEP {step + 1} OF {assessmentStepCount}</p>
-          <h2>{step < CAREER_QUESTION_GROUPS.length ? currentGroup.title : step === CAREER_QUESTION_GROUPS.length ? 'Your workplace preferences' : 'Your career-planning priorities'}</h2>
-          <p>{step < CAREER_QUESTION_GROUPS.length ? 'Use the official response scale to show how you would feel about doing each activity. Do not rate your ability, experience, education, or pay.' : step === CAREER_QUESTION_GROUPS.length ? 'These separate Maxer preferences do not change your O*NET interest scores or fit categories.' : 'These planning details are shown separately from your interest-profile result.'}</p>
+          <h2>{step < CAREER_QUESTION_GROUPS.length ? currentGroup.title : step === CAREER_QUESTION_GROUPS.length ? 'Your workplace preferences' : 'Your career decision profile'}</h2>
+          <p>{step < CAREER_QUESTION_GROUPS.length ? 'Use the official response scale to show how you would feel about doing each activity. Do not rate your ability, experience, education, or pay.' : step === CAREER_QUESTION_GROUPS.length ? 'These separate Maxer preferences do not change your O*NET interest scores or fit categories.' : 'These planning details help you compare real-world trade-offs. They do not change the official O*NET interest score.'}</p>
         </div>
         <strong class="career-progress-count">{Math.min(answeredTotal, CAREER_TOTAL_QUESTION_COUNT)}/{CAREER_TOTAL_QUESTION_COUNT} responses</strong>
       </div>
@@ -611,6 +616,7 @@
             <small>Optional target used when earning potential has a nonzero ranking weight. Without a target, Maxer uses relative national median-wage position.</small>
           </label>
         </div>
+        <CareerExplorationQuestions bind:value={explorationProfile} />
         <section class="career-ranking-controls" aria-labelledby="career-ranking-heading">
           <div>
             <h3 id="career-ranking-heading">Control how Maxer ranks your suggestions</h3>
@@ -638,7 +644,7 @@
       {#if step < assessmentStepCount - 1}
         <p class="career-step-coverage">This section: {currentSectionAnswered} of {currentSectionTotal} responses completed. Overall: {answeredTotal} of {CAREER_TOTAL_QUESTION_COUNT} required responses.</p>
       {:else}
-        <p class="career-step-coverage">All {CAREER_TOTAL_QUESTION_COUNT} required responses are complete. Review your education, training, pay target, and ranking priorities before submitting.</p>
+        <p class="career-step-coverage">All {CAREER_TOTAL_QUESTION_COUNT} required responses are complete. Review your education and ranking priorities; add any optional work-style, investment, or dealbreaker details that would help narrow your research.</p>
       {/if}
       <div class="career-step-actions">
         {#if step === 0}
@@ -695,6 +701,7 @@
         {/each}
       </div>
     </Card>
+    <CareerExplorationSummary profile={assessment.answers.explorationProfile} />
 
     {#if !data.dataStatus.marketDataAvailable}<p class="fine-print">National BLS labor-market data is not available in the current data cache. Interest-based matches are still available; pay and outlook details will appear after the BLS data refresh.</p>{:else if data.dataStatus.marketDataStale}<p class="fine-print">The cached BLS wage and employment projections are marked stale. Pay, growth, and annual-opening scores may lag the latest estimates; treat those factors as provisional until the data refresh completes.</p>{/if}
     {#if !data.dataStatus.workValueDataAvailable}<p class="fine-print">O*NET work-value data is still syncing. Your work preferences are saved, and work-value match scores will appear after the Maxer worker finishes importing that dataset.</p>{/if}
@@ -750,6 +757,13 @@
               {#if match.workValueFit !== null}<span>Historical work-value similarity: {match.workValueFit}/100</span>{/if}
             </div>
             <p>{match.highlights[0] ?? 'Explore this occupation profile to learn what the work involves and how to enter the field.'}</p>
+            {#if match.workStyleEvidence?.length}
+              <div class="career-work-style-evidence">
+                <strong>Example tasks related to your selected work styles</strong>
+                <ul>{#each match.workStyleEvidence as evidence (evidence.mode)}<li><span>{CAREER_EXPLORATION_OPTIONS.workModes.find((item) => item.value === evidence.mode)?.label ?? evidence.mode}:</span> {evidence.task}</li>{/each}</ul>
+                <small>Keyword overlap with O*NET task statements only; this is not a validated fit score.</small>
+              </div>
+            {/if}
           </div>
           <div class="career-match-actions">
             <a class="career-match-guide" href={'/career-finder/' + match.onetCode}>Career guide <Icon name="arrow_forward" size={17} /></a>
@@ -770,16 +784,18 @@
       <Card padding="lg">
         <Badge tone="info">O*NET Interest Profiler Short Form · 60 activities</Badge>
         <h2>Explore careers through your work interests</h2>
-        <p>Complete the 60-item Short Form (10 activities per RIASEC area), then add six separate Maxer workplace preferences and your education, training, pay, and planning priorities.</p>
+        <p>Complete the official interest instrument, then build a decision profile around work style, work environment, collaboration, priorities, training investment, timeline, and dealbreakers. You can start without knowing a single occupation.</p>
         <ul class="career-feature-list">
-          <li>Discover careers beyond the job titles you already know.</li>
+          <li>Start with no career idea and uncover directions you may not have considered.</li>
+          <li>Separate what interests you from the lifestyle, constraints, and investment you can realistically accept.</li>
           <li>Choose which factors matter most and control how Maxer ranks your suggestions.</li>
           <li>See official O*NET profile-fit bands separately from Maxer’s personalized ranking score.</li>
-          <li>Browse hundreds of occupation guides, example tasks, qualifications, and national market data.</li>
+          <li>Review real occupation tasks, entry requirements, national pay, projected growth, and annual openings.</li>
+          <li>Use sample tasks and practical experiments to test a direction before paying for training.</li>
           <li>Save multiple assessments, revisit older results, or edit a previous answer set.</li>
         </ul>
         <button class="primary" type="button" disabled={!data.dataStatus.ready} onclick={startOrResumeAssessment}>{assessmentDraftActive ? 'Resume unfinished assessment' : 'Start career assessment'}</button>
-        <p class="fine-print">Usually 8–12 minutes · No right or wrong answers · History is saved locally</p>
+        <p class="fine-print">No career knowledge required · Private local assessment history</p>
       </Card>
       <Card padding="lg">
         <h3>What Maxer evaluates</h3>
@@ -792,8 +808,8 @@
     </div>
     <Card padding="lg">
       <h3>What happens after the assessment?</h3>
-      <p>Your results include ranked career directions, plain-language job descriptions, common duties, typical entry education, related experience and on-the-job training, national pay, projected growth, and average annual openings. You can estimate whether a specific training investment could pay off using your own cost and income figures.</p>
-      <p class="fine-print">The O*NET Interest Profiler Short Form is a published vocational-interest instrument. Maxer’s surrounding planning questions and career-planning experience have not been independently psychometrically validated or endorsed by USDOL/ETA. Results are for exploration, not an aptitude test, clinical assessment, or prediction of hiring or job satisfaction.</p>
+      <p>Your results turn your interests and decision profile into a shortlist to investigate. Each direction includes real work examples, typical entry education, related experience and on-the-job training, national pay, projected growth, and average annual openings. Use your own program costs and income figures to examine a training investment, then test the work through projects, job shadowing, informational interviews, or entry-level experience before committing.</p>
+      <p class="fine-print">The O*NET Interest Profiler Short Form is a published vocational-interest instrument. Maxer’s additional work-style and career-decision questions are exploratory prompts, not validated psychometric scales. Keyword task overlap is evidence for further investigation, not proof of aptitude, fit, or future satisfaction. Maxer’s surrounding planning experience has not been independently psychometrically validated or endorsed by USDOL/ETA. Results are for exploration, not an aptitude test, clinical assessment, or prediction of hiring or job satisfaction.</p>
     </Card>
   {/if}
   </section>
@@ -1025,6 +1041,10 @@
   .career-context-grid label { display: grid; gap: .5rem; font-weight: 600; }
   .career-context-grid select, .career-context-grid input { width: 100%; border: 1px solid var(--mx-border); border-radius: .65rem; background: var(--mx-surface); color: var(--mx-text); padding: .75rem; }
   .career-context-grid small { color: var(--mx-muted); font-weight: 400; }
+  .career-work-style-evidence { display: grid; gap: .35rem; margin-top: .7rem; padding: .75rem; border: 1px solid var(--mx-border); border-radius: .65rem; background: var(--mx-surface-muted); }
+  .career-work-style-evidence ul { display: grid; gap: .35rem; margin: 0; padding-left: 1.1rem; color: var(--mx-muted); font-size: .82rem; line-height: 1.45; }
+  .career-work-style-evidence li span { color: var(--mx-text); font-weight: 650; }
+  .career-work-style-evidence small { color: var(--mx-muted); font-size: .75rem; }
   .career-ranking-controls { display: grid; gap: .85rem; margin-top: 1.4rem; padding-top: 1.2rem; border-top: 1px solid var(--mx-border); }
   .career-ranking-controls h3 { margin: 0 0 .3rem; }
   .career-ranking-controls p { margin: 0; color: var(--mx-muted); font-size: .85rem; line-height: 1.5; }
