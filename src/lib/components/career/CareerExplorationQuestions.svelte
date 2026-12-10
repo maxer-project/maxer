@@ -9,6 +9,7 @@
 
   export let value: CareerExplorationProfile;
   export let activityOptions: CareerActivityOption[] = [];
+  export let knowledgeOptions: CareerActivityOption[] = [];
 
   type SingleField = 'stage' | 'environment' | 'collaboration' | 'pace' | 'investment' | 'timeline';
 
@@ -32,6 +33,16 @@
 
   function setActivityRating(id: string, rating: number) {
     value = { ...value, activityRatings: { ...(value.activityRatings ?? {}), [id]: rating } };
+  }
+
+  function setKnowledgeRating(id: string, rating: number) {
+    value = { ...value, knowledgeRatings: { ...(value.knowledgeRatings ?? {}), [id]: rating } };
+  }
+
+  function clearKnowledgeRating(id: string) {
+    const knowledgeRatings = { ...(value.knowledgeRatings ?? {}) };
+    delete knowledgeRatings[id];
+    value = { ...value, knowledgeRatings };
   }
 
   function clearActivityRating(id: string) {
@@ -142,6 +153,38 @@
       </div>
     {:else}
       <p>Detailed O*NET work activity data is not available yet. You can still complete the core assessment; Maxer will not infer a preference score from missing data.</p>
+    {/if}
+  </details>
+  <details class="career-exploration-activities">
+    <summary>Rate subjects and knowledge areas{#if knowledgeOptions.length} ({knowledgeOptions.length}){/if}</summary>
+    <p>These are O*NET knowledge areas used in different occupations. Rate how much you would enjoy learning and applying each subject. This does not test what you already know or how capable you are.</p>
+    {#if knowledgeOptions.length}
+      <div class="career-activity-rating-list">
+        {#each knowledgeOptions as option (option.id)}
+          <fieldset class="career-activity-rating">
+            <legend>{option.label}</legend>
+            <div class="career-activity-rating-options">
+              {#each CAREER_RATING_LABELS as label, index (index)}
+                <label>
+                  <input
+                    type="radio"
+                    name={'career-knowledge-' + option.id}
+                    value={index + 1}
+                    checked={(value.knowledgeRatings?.[option.id] ?? 0) === index + 1}
+                    onchange={() => setKnowledgeRating(option.id, index + 1)}
+                  />
+                  <span>{label}</span>
+                </label>
+              {/each}
+            </div>
+            {#if value.knowledgeRatings?.[option.id] !== undefined}
+              <button class="career-activity-clear" type="button" onclick={() => clearKnowledgeRating(option.id)}>Clear rating</button>
+            {/if}
+          </fieldset>
+        {/each}
+      </div>
+    {:else}
+      <p>Detailed O*NET knowledge data is not available yet. Maxer will not infer a knowledge preference score without occupation evidence.</p>
     {/if}
   </details>
   <fieldset class="career-exploration-choice-group">
