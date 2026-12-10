@@ -33,31 +33,31 @@
   }
 
   function setActivityRating(id: string, rating: number) {
-    value = { ...value, activityRatings: { ...(value.activityRatings ?? {}), [id]: rating } };
+    value = { ...value, activityRatings: { ...(value.activityRatings ), [id]: rating } };
   }
 
   function setKnowledgeRating(id: string, rating: number) {
-    value = { ...value, knowledgeRatings: { ...(value.knowledgeRatings ?? {}), [id]: rating } };
+    value = { ...value, knowledgeRatings: { ...(value.knowledgeRatings ), [id]: rating } };
   }
 
   function setContextRating(id: string, rating: number) {
-    value = { ...value, contextRatings: { ...(value.contextRatings ?? {}), [id]: rating } };
+    value = { ...value, contextRatings: { ...(value.contextRatings ), [id]: rating } };
   }
 
   function clearContextRating(id: string) {
-    const contextRatings = { ...(value.contextRatings ?? {}) };
+    const contextRatings = { ...(value.contextRatings ) };
     delete contextRatings[id];
     value = { ...value, contextRatings };
   }
 
   function clearKnowledgeRating(id: string) {
-    const knowledgeRatings = { ...(value.knowledgeRatings ?? {}) };
+    const knowledgeRatings = { ...(value.knowledgeRatings ) };
     delete knowledgeRatings[id];
     value = { ...value, knowledgeRatings };
   }
 
   function clearActivityRating(id: string) {
-    const activityRatings = { ...(value.activityRatings ?? {}) };
+    const activityRatings = { ...(value.activityRatings ) };
     delete activityRatings[id];
     value = { ...value, activityRatings };
   }
