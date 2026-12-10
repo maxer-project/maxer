@@ -55,7 +55,7 @@ export function pruneCustomFeedHealthEvents(maxEvents = MAX_CUSTOM_FEED_HEALTH_E
   ).run(retain);
 }
 
-export interface CustomFeedHealthEvent {
+interface CustomFeedHealthEvent {
   id: number;
   status: 'success' | 'failure';
   checkedAt: string;
