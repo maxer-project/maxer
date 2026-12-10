@@ -541,21 +541,12 @@ function careerInterestFitOrder(match: CareerMatch): number {
 }
 
 function sortCareerMatches(matches: readonly CareerMatch[]): CareerMatch[] {
-  const hasInterestCorrelation = matches.some((match) =>
-    typeof match.interestCorrelation === 'number' && Number.isFinite(match.interestCorrelation)
-  );
-  if (!hasInterestCorrelation) {
-    return matches.toSorted((left, right) =>
-      right.matchScore - left.matchScore ||
-      right.interestScore - left.interestScore ||
-      left.title.localeCompare(right.title)
-    );
-  }
   return matches.toSorted((left, right) =>
-    careerInterestFitOrder(left) - careerInterestFitOrder(right) ||
     right.matchScore - left.matchScore ||
+    careerInterestFitOrder(left) - careerInterestFitOrder(right) ||
     (typeof right.interestCorrelation === 'number' ? right.interestCorrelation : -Infinity) -
       (typeof left.interestCorrelation === 'number' ? left.interestCorrelation : -Infinity) ||
+    right.interestScore - left.interestScore ||
     left.title.localeCompare(right.title)
   );
 }

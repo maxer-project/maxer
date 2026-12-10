@@ -220,11 +220,11 @@ describe('Find My Career data and API', () => {
     expect(new Set(payload.assessment.matches.map((match) => match.jobZone)).size).toBe(4);
     expect([2, 3, 4, 5].every((zone) => payload.assessment.matches.filter((match) => match.jobZone === zone).length > 10)).toBe(true);
     expect(payload.assessment.matches.every((match, index, matches) =>
-      index === 0 || interestFitOrder(match.interestCorrelation) >= interestFitOrder(matches[index - 1]!.interestCorrelation)
+      index === 0 || match.matchScore <= matches[index - 1]!.matchScore
     )).toBe(true);
     expect(payload.assessment.matches.every((match, index, matches) =>
-      index === 0 || interestFitOrder(match.interestCorrelation) !== interestFitOrder(matches[index - 1]!.interestCorrelation) ||
-        match.matchScore <= matches[index - 1]!.matchScore
+      index === 0 || match.matchScore !== matches[index - 1]!.matchScore ||
+        interestFitOrder(match.interestCorrelation) >= interestFitOrder(matches[index - 1]!.interestCorrelation)
     )).toBe(true);
     expect(payload.assessment.matches.every((match) => match.rankingFactors !== undefined)).toBe(true);
     expect(payload.assessment.matches.every((match) => match.rankingCoverage === 100)).toBe(true);
@@ -243,7 +243,7 @@ describe('Find My Career data and API', () => {
     expect(saved.assessment.answers).toEqual(answers());
     expect(saved.assessments).toHaveLength(1);
     expect(saved.assessment.matches.every((match, index, matches) =>
-      index === 0 || interestFitOrder(match.interestCorrelation) >= interestFitOrder(matches[index - 1]!.interestCorrelation)
+      index === 0 || match.matchScore <= matches[index - 1]!.matchScore
     )).toBe(true);
     expect(payload.assessment.matches.some((match) => match.workValueFit !== null)).toBe(true);
 
@@ -303,8 +303,9 @@ describe('Find My Career data and API', () => {
     expect(interestPayload.assessment.matches.map((match) => match.soc)).not.toEqual(payPayload.assessment.matches.map((match) => match.soc));
     expect(payPayload.assessment.matches.some((match) => match.rankingFactors.pay === 100)).toBe(true);
     expect(payPayload.assessment.matches.every((match, index, matches) =>
-      index === 0 || interestFitOrder(match.interestCorrelation) >= interestFitOrder(matches[index - 1]!.interestCorrelation)
+      index === 0 || match.matchScore <= matches[index - 1]!.matchScore
     )).toBe(true);
+    expect(payPayload.assessment.matches[0]?.rankingFactors.pay).toBe(100);
     expect(payPayload.assessment.matches.some((match) => match.interestCorrelation !== null && match.interestCorrelation < 0 && match.interestFit === null)).toBe(true);
     expect(interestPayload.assessment.matches[0]?.rankingFactors.pay).toBeGreaterThanOrEqual(0);
     removeSavedCareerAssessment(interestPayload.assessment.id);
