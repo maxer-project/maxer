@@ -116,17 +116,17 @@
   .career-exploration-intro p, .career-exploration-choice-group > p { margin: 0; color: var(--mx-muted); font-size: .85rem; line-height: 1.5; }
   .career-exploration-field { display: grid; gap: .45rem; min-width: 0; }
   .career-exploration-field > span, .career-exploration-choice-group legend { font-weight: 650; }
-  .career-exploration-field select { width: 100%; min-height: 44px; border: 1px solid var(--mx-border); border-radius: .65rem; background: var(--mx-surface); color: var(--mx-text); padding: .7rem; }
+  .career-exploration-field select { width: 100%; min-height: 44px; border: 1px solid var(--mx-border); border-radius: .65rem; background: var(--mx-surface); color: var(--mx-text); padding: .7rem; font-size: 16px; }
   .career-exploration-select-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .85rem; }
   .career-exploration-choice-group { display: grid; gap: .65rem; min-width: 0; border: 0; border-top: 1px solid var(--mx-border); padding: 1rem 0 0; margin: 0; }
   .career-exploration-choice-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; }
   .career-exploration-choice { display: flex; align-items: flex-start; gap: .65rem; padding: .75rem; border: 1px solid var(--mx-border); border-radius: .65rem; background: var(--mx-surface); cursor: pointer; }
   .career-exploration-choice input, .career-exploration-check-list input { width: 1rem; height: 1rem; margin: .2rem 0 0; accent-color: var(--mx-accent-strong); flex: 0 0 auto; }
-  .career-exploration-choice span { display: grid; gap: .2rem; }
+  .career-exploration-choice span { display: grid; gap: .2rem; min-width: 0; }
   .career-exploration-choice strong { font-size: .85rem; }
   .career-exploration-choice small { color: var(--mx-muted); font-size: .78rem; line-height: 1.4; }
   .career-exploration-check-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem .8rem; }
-  .career-exploration-check-list label { display: flex; align-items: flex-start; gap: .55rem; min-height: 40px; font-size: .85rem; cursor: pointer; }
+  .career-exploration-check-list label { display: flex; align-items: flex-start; gap: .55rem; min-height: 44px; font-size: .85rem; line-height: 1.4; cursor: pointer; }
   .career-exploration-choice input:focus-visible, .career-exploration-check-list input:focus-visible, .career-exploration-field select:focus-visible { outline: 2px solid var(--mx-accent-strong); outline-offset: 2px; }
   @media (max-width: 760px) { .career-exploration-select-grid, .career-exploration-choice-grid, .career-exploration-check-list { grid-template-columns: 1fr; } }
 </style>
