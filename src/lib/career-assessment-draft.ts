@@ -50,13 +50,13 @@ function hasOnlyKnownRatings(value: unknown, knownKeys: Set<string>): value is R
 
 function hasValidRankingWeights(value: unknown): value is CareerRankingWeights {
   return isRecord(value) &&
-    Object.keys(value).length >= CAREER_RANKING_FACTOR_CODES.size - 4 &&
+    Object.keys(value).length >= CAREER_RANKING_FACTOR_CODES.size - 5 &&
     Object.keys(value).length <= CAREER_RANKING_FACTOR_CODES.size &&
     Object.entries(value).every(([code, weight]) =>
       CAREER_RANKING_FACTOR_CODES.has(code) && typeof weight === 'number' && Number.isInteger(weight) && weight >= 0 && weight <= 5
     ) &&
     CAREER_RANKING_FACTORS.every((factor) =>
-      ['taskPreferences', 'resumeSkills', 'workActivities', 'knowledge'].includes(factor.code) || typeof value[factor.code] === 'number'
+      ['taskPreferences', 'resumeSkills', 'workActivities', 'knowledge', 'workContext'].includes(factor.code) || typeof value[factor.code] === 'number'
     );
 }
 
