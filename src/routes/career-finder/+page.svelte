@@ -628,7 +628,7 @@
             <small>Optional target used when earning potential has a nonzero ranking weight. Without a target, Maxer uses relative national median-wage position.</small>
           </label>
         </div>
-        <CareerExplorationQuestions bind:value={explorationProfile} activityOptions={data.careerActivityOptions} />
+        <CareerExplorationQuestions bind:value={explorationProfile} activityOptions={data.careerActivityOptions} knowledgeOptions={data.careerKnowledgeOptions} />
         <section class="career-ranking-controls" aria-labelledby="career-ranking-heading">
           <div>
             <h3 id="career-ranking-heading">Control how Maxer ranks your suggestions</h3>
@@ -713,7 +713,7 @@
         {/each}
       </div>
     </Card>
-    <CareerExplorationSummary profile={assessment.answers.explorationProfile} activityOptions={data.careerActivityOptions} />
+    <CareerExplorationSummary profile={assessment.answers.explorationProfile} activityOptions={data.careerActivityOptions} knowledgeOptions={data.careerKnowledgeOptions} />
 
     {#if !data.dataStatus.marketDataAvailable}<p class="fine-print">National BLS labor-market data is not available in the current data cache. Interest-based matches are still available; pay and outlook details will appear after the BLS data refresh.</p>{:else if data.dataStatus.marketDataStale}<p class="fine-print">The cached BLS wage and employment projections are marked stale. Pay, growth, and annual-opening scores may lag the latest estimates; treat those factors as provisional until the data refresh completes.</p>{/if}
     {#if !data.dataStatus.workValueDataAvailable}<p class="fine-print">O*NET work-value data is still syncing. Your work preferences are saved, and work-value match scores will appear after the Maxer worker finishes importing that dataset.</p>{/if}
