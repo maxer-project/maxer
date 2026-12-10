@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CAREER_EXPLORATION_OPTIONS,
   DEFAULT_CAREER_EXPLORATION_PROFILE,
+  calculateKnowledgeSimilarity,
   calculateWorkActivitySimilarity,
   findCareerWorkStyleEvidence,
   validateCareerExplorationProfile,
@@ -54,6 +55,24 @@ describe('career exploration profile', () => {
       '4.A.1.a.1': 5, '4.A.1.a.2': 4
     })).toBeNull();
     expect(calculateWorkActivitySimilarity(preferences, { '4.A.1.a.1': 5 })).toBeNull();
+  });
+
+  it('validates and compares subject preferences with occupation knowledge ratings', () => {
+    const preferences = { '2.C.1.a': 5, '2.C.2.a': 4, '2.A.1.a': 1 };
+    expect(validateCareerExplorationProfile({
+      ...DEFAULT_CAREER_EXPLORATION_PROFILE,
+      knowledgeRatings: preferences
+    })).toBe(true);
+    expect(validateCareerExplorationProfile({
+      ...DEFAULT_CAREER_EXPLORATION_PROFILE,
+      knowledgeRatings: { '2.C.1.a': 6 }
+    })).toBe(false);
+    expect(calculateKnowledgeSimilarity(preferences, {
+      '2.C.1.a': 5, '2.C.2.a': 4, '2.A.1.a': 1
+    })).toBe(100);
+    expect(calculateKnowledgeSimilarity(preferences, {
+      '2.C.1.a': 1, '2.C.2.a': 1, '2.A.1.a': 5
+    })).toBe(0);
   });
 
   it('returns only task statements with explicit keyword overlap for selected work modes', () => {
