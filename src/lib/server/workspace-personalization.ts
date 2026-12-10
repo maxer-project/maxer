@@ -96,7 +96,7 @@ export const workspaceProfilePreferencesSchema = z.object({
   marketDataCountryCode: z.string().regex(/^[A-Z]{3}$/)
 }).strict();
 
-export type WorkspaceProfilePreferences = z.infer<typeof workspaceProfilePreferencesSchema>;
+type WorkspaceProfilePreferences = z.infer<typeof workspaceProfilePreferencesSchema>;
 
 const PROFILE_PREFERENCE_KEYS = [
   'locationLabel', 'postalCode', 'radiusMiles', 'employmentTypes', 'includeRemote',
