@@ -230,8 +230,12 @@ describe('Find My Career data and API', () => {
     expect(payload.assessment.matches.every((match) => match.rankingCoverage === 100)).toBe(true);
     expect(payload.assessment.matches.every((match) => match.rankingFactors?.taskPreferences === null && match.rankingFactors?.resumeSkills === null)).toBe(true);
     expect(payload.assessment.matches.every((match) => match.matchScore >= 0 && match.matchScore <= 100)).toBe(true);
-    expect(payload.assessment.matches.every((match) => ['Best Fit', 'Great Fit', 'Good Fit'].includes(match.interestFit ?? '') || (typeof match.interestCorrelation === 'number' && match.interestCorrelation < 0))).toBe(true);
-    expect(payload.assessment.matches.some((match) => typeof match.interestCorrelation === 'number' && match.interestCorrelation < 0)).toBe(true);
+    expect(payload.assessment.matches.every((match) =>
+      ['Best Fit', 'Great Fit', 'Good Fit'].includes(match.interestFit ?? '')
+    )).toBe(true);
+    expect(payload.assessment.matches.every((match) =>
+      typeof match.interestCorrelation === 'number' && match.interestCorrelation >= 0
+    )).toBe(true);
     expect(payload.assessment.matches.every((match) => match.medianAnnualWage !== null)).toBe(true);
 
     getDatabase().sqlite.prepare('UPDATE career_assessments SET matches_json=? WHERE id=?')
