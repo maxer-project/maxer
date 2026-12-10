@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CAREER_EXPLORATION_OPTIONS,
   DEFAULT_CAREER_EXPLORATION_PROFILE,
+  calculateWorkActivitySimilarity,
   findCareerWorkStyleEvidence,
   validateCareerExplorationProfile,
   type CareerExplorationProfile
@@ -24,6 +25,35 @@ describe('career exploration profile', () => {
     expect(validateCareerExplorationProfile({ ...DEFAULT_CAREER_EXPLORATION_PROFILE, workModes: ['analysis', 'analysis'] })).toBe(false);
     expect(validateCareerExplorationProfile({ ...DEFAULT_CAREER_EXPLORATION_PROFILE, priorities: ['income', 'stability', 'impact', 'learning'] })).toBe(false);
     expect(validateCareerExplorationProfile({ ...DEFAULT_CAREER_EXPLORATION_PROFILE, dealbreakers: ['night-shifts', 'physical-demand', 'high-stress', 'frequent-travel', 'desk-bound'] })).toBe(false);
+  });
+
+  it('accepts only well-formed O*NET work activity preference ratings', () => {
+    expect(validateCareerExplorationProfile({
+      ...DEFAULT_CAREER_EXPLORATION_PROFILE,
+      activityRatings: { '4.A.1.a.1': 5, '4.A.1.a.2': 3, '4.A.1.a.3': 1 }
+    })).toBe(true);
+    expect(validateCareerExplorationProfile({
+      ...DEFAULT_CAREER_EXPLORATION_PROFILE,
+      activityRatings: { 'invented-id': 5 }
+    })).toBe(false);
+    expect(validateCareerExplorationProfile({
+      ...DEFAULT_CAREER_EXPLORATION_PROFILE,
+      activityRatings: { '4.A.1.a.1': 6 }
+    })).toBe(false);
+  });
+
+  it('compares activity preferences only when enough occupation evidence is available', () => {
+    const preferences = { '4.A.1.a.1': 5, '4.A.1.a.2': 4, '4.A.1.a.3': 1 };
+    expect(calculateWorkActivitySimilarity(preferences, {
+      '4.A.1.a.1': 5, '4.A.1.a.2': 4, '4.A.1.a.3': 1
+    })).toBe(100);
+    expect(calculateWorkActivitySimilarity(preferences, {
+      '4.A.1.a.1': 1, '4.A.1.a.2': 1, '4.A.1.a.3': 5
+    })).toBe(0);
+    expect(calculateWorkActivitySimilarity({ '4.A.1.a.1': 5, '4.A.1.a.2': 4 }, {
+      '4.A.1.a.1': 5, '4.A.1.a.2': 4
+    })).toBeNull();
+    expect(calculateWorkActivitySimilarity(preferences, { '4.A.1.a.1': 5 })).toBeNull();
   });
 
   it('returns only task statements with explicit keyword overlap for selected work modes', () => {
