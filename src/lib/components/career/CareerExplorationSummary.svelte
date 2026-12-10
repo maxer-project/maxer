@@ -79,7 +79,7 @@
         <ul>{#each profile.dealbreakers as item (item)}<li>{dealbreakerQuestions[item]}</li>{/each}</ul>
       </div>
     {/if}
-    <p class="fine-print">This decision profile is not a psychometric score and does not change the weighted career ranking. Maxer does not treat an unanswered preference as a mismatch or claim that a career meets a constraint without supporting occupation data.</p>
+    <p class="fine-print">This decision profile is not a psychometric score. Activity and knowledge preference ratings can contribute to their separate weighted match factors when those factors are selected and occupation evidence is available. Career stage, work modes, setting, collaboration, pace, priorities, timeline, and dealbreakers inform the decision brief and validation checklist rather than directly changing the score. Maxer does not treat an unanswered preference as a mismatch or claim that a career meets a constraint without supporting occupation data.</p>
   </section>
 {/if}
 
