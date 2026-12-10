@@ -399,7 +399,7 @@
       trainingCommitment,
       minimumAnnualPay: Math.max(0, Math.min(400000, Math.round(Number(minimumAnnualPay) || 0))),
       rankingWeights: { ...rankingWeights },
-      explorationProfile: { ...explorationProfile, workModes: [...explorationProfile.workModes], priorities: [...explorationProfile.priorities], dealbreakers: [...explorationProfile.dealbreakers], activityRatings: { ...(explorationProfile.activityRatings ?? {}) } }
+      explorationProfile: { ...explorationProfile, workModes: [...explorationProfile.workModes], priorities: [...explorationProfile.priorities], dealbreakers: [...explorationProfile.dealbreakers], activityRatings: { ...(explorationProfile.activityRatings ?? {}) }, knowledgeRatings: { ...(explorationProfile.knowledgeRatings ?? {}) }, contextRatings: { ...(explorationProfile.contextRatings ?? {}) } }
     };
     saving = true;
     errorMessage = '';
