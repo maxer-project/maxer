@@ -6,7 +6,7 @@ import { CAREER_QUESTION_COUNT, CAREER_TOTAL_QUESTION_COUNT, CAREER_QUESTION_GRO
 import { DEFAULT_CAREER_EXPLORATION_PROFILE } from '#lib/career-exploration.js';
 import { addCareerLearningResource, buildCareerLearningGuide, deleteCareerLearningResource, getCareerJobSources, listCareerLearningResources, listHiddenCareerRecommendationUrls, setCareerRecommendationHidden } from './career-learning.js';
 import { deleteCareerFromWorkspace, getCareerWorkspace, listCareerWorkspaces, saveCareerToWorkspace, updateCareerWorkspace } from './career-workspace.js';
-import { deleteCareerAssessment as removeSavedCareerAssessment, findCareersFromDescription, getCareerDataStatus, getCareerDetail, getCareerAssessmentHistory, searchCareerCatalog } from './career-discovery.js';
+import { deleteCareerAssessment as removeSavedCareerAssessment, findCareersFromDescription, getCareerDataStatus, getCareerDetail, getCareerAssessmentHistory, getCareerActivityOptions, searchCareerCatalog } from './career-discovery.js';
 import { getDatabase } from './db/index.js';
 import { GET as getCareerAssessment, POST as createCareerAssessment } from '../../routes/api/career-assessments/+server.js';
 import { PUT as updateCareerAssessment, DELETE as deleteCareerAssessment } from '../../routes/api/career-assessments/[id]/+server.js';
@@ -87,6 +87,7 @@ beforeAll(() => {
   const addJobZone = client.prepare('INSERT INTO onet_occupation_job_zones(occupation_code,job_zone) VALUES(?,?)');
   const addTransferableSkill = client.prepare('INSERT INTO onet_occupation_transferable_skills(occupation_code,element_id,skill_name,importance_score,level_score) VALUES(?,?,?,?,?)');
   const addSoftwareSkill = client.prepare('INSERT INTO onet_occupation_software_skills(occupation_code,element_id,software_skill,hot_technology,in_demand) VALUES(?,?,?,?,?)');
+  const addOccupationEvidence = client.prepare('INSERT INTO onet_occupation_evidence(occupation_code,domain,element_id,element_name,scale_id,scale_name,category,data_value,sample_size,standard_error,lower_ci_bound,upper_ci_bound,recommend_suppress,not_relevant,date_updated,domain_source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
   const addResumeProfile = client.prepare('INSERT INTO resume_profiles(id,source_resume_id,profile_json,confirmed_at) VALUES(1,NULL,?,?)');
   const addResumeSkill = client.prepare("INSERT INTO resume_profile_entries(id,profile_id,source_resume_id,section,entry_type,group_id,sort_order,category,title,organization,start_date,end_date,value,source_text,evidence_hash,updated_at) VALUES(?,1,NULL,'skills','skill',NULL,?,NULL,NULL,NULL,NULL,NULL,?,?,?,?)");
   const codes = ['R', 'I', 'A', 'S', 'E', 'C'];
@@ -118,6 +119,9 @@ beforeAll(() => {
     addTransferableSkill.run(specialtyCode, '1.A.1.c', 'Critical Thinking', 4.2, 6);
     addSoftwareSkill.run(specialtyCode, '1.A.2.a', 'Python', 1, 1);
     addSoftwareSkill.run(specialtyCode, '1.A.2.b', 'Microsoft Excel', 1, 1);
+    addOccupationEvidence.run(specialtyCode, 'work-activities', '4.A.1.a.1', 'Getting Information', 'IM', 'Importance', -1, 5, 30, 0.1, 4.8, 5.0, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'work-activities', '4.A.1.a.2', 'Identifying Objects, Actions, and Events', 'IM', 'Importance', -1, 4, 30, 0.1, 3.8, 4.2, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'work-activities', '4.A.1.a.3', 'Inspecting Equipment, Structures, or Material', 'IM', 'Importance', -1, 2, 30, 0.1, 1.8, 2.2, 0, 0, '2026-08', 'Analyst');
     addResumeProfile.run('{}', now);
     for (const [index, skill] of ['Troubleshooting', 'Quality Control Analysis', 'Critical Thinking', 'Python', 'Excel'].entries()) {
       addResumeSkill.run('career-skill-fixture-' + index, index, skill, skill, 'a'.repeat(64), now);
@@ -199,9 +203,9 @@ describe('Find My Career data and API', () => {
     expect(response.status).toBe(200);
     const payload = await response.json() as { assessment: { id: string; matches: Array<{ soc: string; onetCode: string; title: string; matchScore: number; jobZone: number; interestCorrelation: number; interestFit: string | null; medianAnnualWage: number | null; workValueFit: number | null; rankingFactors?: Record<string, number | null>; rankingCoverage?: number }> } };
     expect(payload.assessment.id).toMatch(/^[0-9a-f-]{36}$/i);
-    expect(payload.assessment.matches).toHaveLength(40);
+    expect(payload.assessment.matches).toHaveLength(802);
     expect(new Set(payload.assessment.matches.map((match) => match.jobZone)).size).toBe(4);
-    expect([2, 3, 4, 5].every((zone) => payload.assessment.matches.filter((match) => match.jobZone === zone).length <= 10)).toBe(true);
+    expect([2, 3, 4, 5].every((zone) => payload.assessment.matches.filter((match) => match.jobZone === zone).length > 10)).toBe(true);
     expect(payload.assessment.matches.every((match, index, matches) =>
       index === 0 || interestFitOrder(match.interestCorrelation) >= interestFitOrder(matches[index - 1]!.interestCorrelation)
     )).toBe(true);
@@ -213,8 +217,8 @@ describe('Find My Career data and API', () => {
     expect(payload.assessment.matches.every((match) => match.rankingCoverage === 100)).toBe(true);
     expect(payload.assessment.matches.every((match) => match.rankingFactors?.taskPreferences === null && match.rankingFactors?.resumeSkills === null)).toBe(true);
     expect(payload.assessment.matches.every((match) => match.matchScore >= 0 && match.matchScore <= 100)).toBe(true);
-    expect(payload.assessment.matches.every((match) => ['Best Fit', 'Great Fit', 'Good Fit'].includes(match.interestFit ?? ''))).toBe(true);
-    expect(payload.assessment.matches.every((match) => typeof match.interestCorrelation === 'number' && match.interestCorrelation >= 0)).toBe(true);
+    expect(payload.assessment.matches.every((match) => ['Best Fit', 'Great Fit', 'Good Fit'].includes(match.interestFit ?? '') || (typeof match.interestCorrelation === 'number' && match.interestCorrelation < 0))).toBe(true);
+    expect(payload.assessment.matches.some((match) => typeof match.interestCorrelation === 'number' && match.interestCorrelation < 0)).toBe(true);
     expect(payload.assessment.matches.every((match) => match.medianAnnualWage !== null)).toBe(true);
 
     getDatabase().sqlite.prepare('UPDATE career_assessments SET matches_json=? WHERE id=?')
@@ -308,6 +312,37 @@ describe('Find My Career data and API', () => {
     expect(specialtyMatch?.matchScore).toBe(specialtyMatch?.rankingFactors.resumeSkills);
     expect(payload.assessment.matches.every((match) => match.rankingFactors.resumeSkills === null || match.onetCode === '10-1000.01')).toBe(true);
     removeSavedCareerAssessment(payload.assessment.id);
+  });
+
+  it('scores selected O*NET work activities independently of the official interest bands', async () => {
+    const response = await createCareerAssessment(requestEvent('POST', '/api/career-assessments', {
+      ...answers(),
+      explorationProfile: {
+        ...DEFAULT_CAREER_EXPLORATION_PROFILE,
+        activityRatings: { '4.A.1.a.1': 5, '4.A.1.a.2': 4, '4.A.1.a.3': 2 }
+      },
+      rankingWeights: { interest: 0, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 0, resumeSkills: 0, workActivities: 5 }
+    }));
+    expect(response.status).toBe(200);
+    const payload = await response.json() as { assessment: { id: string; matches: Array<{ onetCode: string; matchScore: number; interestCorrelation: number | null; interestFit: string | null; rankingFactors: Record<string, number | null> }> } };
+    expect(payload.assessment.matches).toHaveLength(1);
+    expect(payload.assessment.matches[0]).toMatchObject({
+      onetCode: '10-1000.01',
+      rankingFactors: { workActivities: 100 }
+    });
+    expect(payload.assessment.matches[0]?.interestFit).toBeDefined();
+    expect(payload.assessment.matches[0]?.interestCorrelation).toBeDefined();
+    removeSavedCareerAssessment(payload.assessment.id);
+  });
+
+  it('exposes current work activity options only from unsuppressed O*NET importance rows', () => {
+    expect(getCareerActivityOptions()).toEqual([
+      { id: '4.A.1.a.1', label: 'Getting Information' },
+      { id: '4.A.1.a.2', label: 'Identifying Objects, Actions, and Events' },
+      { id: '4.A.1.a.3', label: 'Inspecting Equipment, Structures, or Material' }
+    ]);
+    expect(getCareerDataStatus().workActivityRows).toBe(3);
+    expect(getCareerDataStatus().workActivityDataAvailable).toBe(false);
   });
 
   it('uses rated O*NET tasks to personalize recommendations without mixing task fit into interest bands', async () => {
