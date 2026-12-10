@@ -309,6 +309,9 @@
   <PageHeader title={data.career.title} description="Understand what the work involves, typical entry requirements, national pay and outlook, and whether a training investment could make sense for your circumstances.">
     <svelte:fragment slot="actions"><a class="primary" href={'/?q=' + encodeURIComponent(data.career.title)}>Search current openings</a><a class="secondary" href="/career-finder">Back to career matches</a></svelte:fragment>
   </PageHeader>
+  {#if data.career.profileCoverage === 'taxonomy-only'}
+    <p class="career-taxonomy-notice">This is an O*NET taxonomy entry without a complete occupation-level interest profile. Maxer can show its classification and available general information, but does not calculate a personalized O*NET match for it. Explore the related detailed occupations before choosing a training path.</p>
+  {/if}
 
   <section class="career-detail-metrics">
     <Card padding="md">
@@ -776,6 +779,7 @@
   .career-user-resource a { display: grid; gap: .25rem; min-width: 0; color: inherit; overflow-wrap: anywhere; }
   .career-user-resource p { margin: .25rem 0 0; color: var(--mx-muted); grid-column: 1/-1; }
   .career-user-resource button { grid-column: 3; grid-row: 1; }
+  .career-taxonomy-notice { margin: 0 0 1.25rem; padding: .9rem 1rem; border: 1px solid var(--mx-border); border-radius: .65rem; color: var(--mx-muted); line-height: 1.5; }
   .career-detail-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; }
   .career-metric-number { display: block; margin: .45rem 0 .25rem; font-size: clamp(1.45rem, 2.3vw, 2rem); line-height: 1.15; font-variant-numeric: tabular-nums; }
   .career-fit-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
