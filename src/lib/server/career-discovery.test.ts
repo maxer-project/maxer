@@ -301,6 +301,10 @@ describe('Find My Career data and API', () => {
     const interestPayload = await interestOnly.json() as { assessment: { id: string; matches: Array<{ soc: string; matchScore: number; interestCorrelation: number | null; interestFit: string | null; rankingFactors: Record<string, number | null> }> } };
     const payPayload = await payOnly.json() as { assessment: { id: string; matches: Array<{ soc: string; matchScore: number; interestCorrelation: number | null; interestFit: string | null; rankingFactors: Record<string, number | null> }> } };
     expect(interestPayload.assessment.matches.map((match) => match.soc)).not.toEqual(payPayload.assessment.matches.map((match) => match.soc));
+    expect(interestPayload.assessment.matches.length).toBeGreaterThan(0);
+    expect(interestPayload.assessment.matches.every((match) =>
+      typeof match.interestCorrelation === 'number' && match.interestCorrelation >= 0
+    )).toBe(true);
     expect(payPayload.assessment.matches.some((match) => match.rankingFactors.pay === 100)).toBe(true);
     expect(payPayload.assessment.matches.every((match, index, matches) =>
       index === 0 || match.matchScore <= matches[index - 1]!.matchScore

@@ -647,13 +647,17 @@ function rankCareerMatches(answers: CareerAssessmentAnswers, ownerId: number): C
   if (isOfficialShortForm) {
     const zonedProfiles = profiles.filter((profile) => profile.jobZone !== null);
     if (zonedProfiles.length < 800) throw new Error('O*NET Job Zone data is still being prepared. Start the Maxer worker and try again after the O*NET 31.0 career-data sync finishes.');
-    const rankedMatches = matches.filter((match) =>
-      CAREER_RANKING_FACTORS.some(({ code }) =>
+    const rankedMatches = matches.filter((match) => {
+      const hasUsableNonInterestFactor = CAREER_RANKING_FACTORS.some(({ code }) =>
+        code !== 'interest' &&
         weights[code] > 0 &&
-        match.rankingFactors?.[code] !== null &&
-        match.rankingFactors?.[code] !== undefined
-      )
-    );
+        typeof match.rankingFactors?.[code] === 'number'
+      );
+      const hasPositiveInterestMatch = weights.interest > 0 &&
+        typeof match.interestCorrelation === 'number' &&
+        match.interestCorrelation >= 0;
+      return hasUsableNonInterestFactor || hasPositiveInterestMatch;
+    });
     return sortCareerMatches(rankedMatches);
   }
   return matches.toSorted((left, right) => right.matchScore - left.matchScore || right.interestScore - left.interestScore || left.title.localeCompare(right.title)).slice(0, 20);
