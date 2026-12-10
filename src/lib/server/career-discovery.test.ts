@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CAREER_QUESTION_COUNT, CAREER_TOTAL_QUESTION_COUNT, CAREER_QUESTION_GROUPS, CAREER_WORK_VALUES, careerInterestFitForCorrelation, type CareerAssessmentAnswers } from '#lib/career-assessment.js';
+import { DEFAULT_CAREER_EXPLORATION_PROFILE } from '#lib/career-exploration.js';
 import { addCareerLearningResource, buildCareerLearningGuide, deleteCareerLearningResource, getCareerJobSources, listCareerLearningResources, listHiddenCareerRecommendationUrls, setCareerRecommendationHidden } from './career-learning.js';
 import { deleteCareerFromWorkspace, getCareerWorkspace, listCareerWorkspaces, saveCareerToWorkspace, updateCareerWorkspace } from './career-workspace.js';
 import { deleteCareerAssessment as removeSavedCareerAssessment, findCareersFromDescription, getCareerDataStatus, getCareerDetail, getCareerAssessmentHistory, searchCareerCatalog } from './career-discovery.js';
@@ -320,16 +321,19 @@ describe('Find My Career data and API', () => {
     });
     const response = await createCareerAssessment(requestEvent('POST', '/api/career-assessments', {
       ...answers(),
+      explorationProfile: { ...DEFAULT_CAREER_EXPLORATION_PROFILE, workModes: ['analysis', 'hands-on'] },
       rankingWeights: { interest: 0, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 5, resumeSkills: 0 }
     }));
     expect(response.status).toBe(200);
-    const payload = await response.json() as { assessment: { id: string; matches: Array<{ onetCode: string; matchScore: number; interestCorrelation: number | null; interestFit: string | null; rankingFactors: Record<string, number | null> }> } };
+    const payload = await response.json() as { assessment: { id: string; matches: Array<{ onetCode: string; matchScore: number; interestCorrelation: number | null; interestFit: string | null; rankingFactors: Record<string, number | null>; workStyleEvidence?: Array<{ mode: string; task: string }> }> } };
     const specialtyMatch = payload.assessment.matches.find((match) => match.onetCode === '10-1000.01');
     expect(specialtyMatch).toBeDefined();
     expect(specialtyMatch?.rankingFactors.taskPreferences).toBeGreaterThan(70);
     expect(specialtyMatch?.interestFit).toBeDefined();
     expect(specialtyMatch?.interestCorrelation).toBeDefined();
     expect(specialtyMatch?.matchScore).toBe(specialtyMatch?.rankingFactors.taskPreferences);
+    expect(specialtyMatch?.workStyleEvidence?.map((item) => item.mode)).toEqual(['analysis', 'hands-on']);
+    expect(specialtyMatch?.workStyleEvidence?.every((item) => item.task.length > 0)).toBe(true);
     removeSavedCareerAssessment(payload.assessment.id);
     deleteCareerFromWorkspace(1, '10-1000.01');
     deleteCareerFromWorkspace(1, '10-1000.00');
