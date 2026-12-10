@@ -2,6 +2,7 @@
   import { CAREER_EXPLORATION_OPTIONS, type CareerExplorationProfile } from '#lib/career-exploration.js';
   export let profile: CareerExplorationProfile | undefined;
   export let activityOptions: Array<{ id: string; label: string }> = [];
+  export let knowledgeOptions: Array<{ id: string; label: string }> = [];
 
   const dealbreakerQuestions: Record<CareerExplorationProfile['dealbreakers'][number], string> = {
     'night-shifts': 'Confirm typical shift patterns, on-call expectations, and schedule changes.',
@@ -48,6 +49,7 @@
       <div><dt>Training approach</dt><dd>{label(CAREER_EXPLORATION_OPTIONS.investment, profile.investment)}</dd></div>
       <div><dt>Preparation timeline</dt><dd>{label(CAREER_EXPLORATION_OPTIONS.timeline, profile.timeline)}</dd></div>
       <div><dt>Detailed activity ratings</dt><dd>{Object.keys(profile.activityRatings ?? {}).length} of {activityOptions.length || 41} activities rated</dd></div>
+      <div><dt>Knowledge areas rated</dt><dd>{Object.keys(profile.knowledgeRatings ?? {}).length} of {knowledgeOptions.length || 33} areas rated</dd></div>
       <div><dt>Prefer to avoid</dt><dd>{profile.dealbreakers.length ? profile.dealbreakers.map((item) => label(CAREER_EXPLORATION_OPTIONS.dealbreakers, item)).join(' · ') : 'No dealbreakers specified'}</dd></div>
     </dl>
     {#if Object.keys(profile.activityRatings ?? {}).length}
@@ -55,6 +57,13 @@
         <h4>Activities you rated</h4>
         <ul>{#each Object.entries(profile.activityRatings ?? {}).sort((left, right) => right[1] - left[1]).slice(0, 5) as item (item[0])}<li><span>{activityOptions.find((option) => option.id === item[0])?.label ?? item[0]}</span><strong>{['', 'Strongly dislike', 'Dislike', 'Unsure', 'Like', 'Strongly like'][item[1]]}</strong></li>{/each}</ul>
         <p>Activity similarity is calculated separately from your O*NET interest result and only when enough matching occupation ratings are available.</p>
+      </div>
+    {/if}
+    {#if Object.keys(profile.knowledgeRatings ?? {}).length}
+      <div class="career-activity-profile-summary">
+        <h4>Subjects and knowledge areas you prefer</h4>
+        <ul>{#each Object.entries(profile.knowledgeRatings ?? {}).sort((left, right) => right[1] - left[1]).slice(0, 5) as item (item[0])}<li><span>{knowledgeOptions.find((option) => option.id === item[0])?.label ?? item[0]}</span><strong>{['', 'Strongly dislike', 'Dislike', 'Unsure', 'Like', 'Strongly like'][item[1]]}</strong></li>{/each}</ul>
+        <p>Knowledge similarity compares preferences with O*NET occupational importance ratings. It does not represent existing knowledge, qualifications, or ability.</p>
       </div>
     {/if}
     <div class="career-investment-guidance">
