@@ -89,7 +89,7 @@ describe('Find My Career assessment', () => {
     expect(validateCareerAssessmentAnswers({ ...answers, rankingWeights: { ...weights, pay: 6 } })).toBe(false);
     expect(normalizeCareerRankingWeights(undefined, 'pay')).toMatchObject({ pay: 5 });
     expect(normalizeCareerRankingWeights({ interest: 0, pay: 5, growth: 0, openings: 0, training: 0, workValues: 0 })).toEqual({
-      interest: 0, pay: 5, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 2, resumeSkills: 2, workActivities: 2
+      interest: 0, pay: 5, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 2, resumeSkills: 2, workActivities: 2, knowledge: 2, workContext: 2
     });
     expect(validateCareerAssessmentAnswers({ ...answers, rankingWeights: { ...weights, resumeSkills: 0 } })).toBe(true);
     expect(defaultCareerRankingWeights()).toEqual(DEFAULT_CAREER_RANKING_WEIGHTS);
