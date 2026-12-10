@@ -6,7 +6,7 @@ import { CAREER_QUESTION_COUNT, CAREER_TOTAL_QUESTION_COUNT, CAREER_QUESTION_GRO
 import { DEFAULT_CAREER_EXPLORATION_PROFILE } from '#lib/career-exploration.js';
 import { addCareerLearningResource, buildCareerLearningGuide, deleteCareerLearningResource, getCareerJobSources, listCareerLearningResources, listHiddenCareerRecommendationUrls, setCareerRecommendationHidden } from './career-learning.js';
 import { deleteCareerFromWorkspace, getCareerWorkspace, listCareerWorkspaces, saveCareerToWorkspace, updateCareerWorkspace } from './career-workspace.js';
-import { deleteCareerAssessment as removeSavedCareerAssessment, findCareersFromDescription, getCareerDataStatus, getCareerDetail, getCareerAssessmentHistory, getCareerActivityOptions, searchCareerCatalog } from './career-discovery.js';
+import { deleteCareerAssessment as removeSavedCareerAssessment, findCareersFromDescription, getCareerDataStatus, getCareerDetail, getCareerAssessmentHistory, getCareerActivityOptions, getCareerKnowledgeOptions, searchCareerCatalog } from './career-discovery.js';
 import { getDatabase } from './db/index.js';
 import { GET as getCareerAssessment, POST as createCareerAssessment } from '../../routes/api/career-assessments/+server.js';
 import { PUT as updateCareerAssessment, DELETE as deleteCareerAssessment } from '../../routes/api/career-assessments/[id]/+server.js';

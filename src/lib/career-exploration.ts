@@ -114,8 +114,7 @@ export const DEFAULT_CAREER_EXPLORATION_PROFILE: CareerExplorationProfile = {
   timeline: 'undecided',
   dealbreakers: [],
   activityRatings: {},
-  knowledgeRatings: {},
-  contextRatings: {}
+  knowledgeRatings: {}
 };
 
 const optionValues = <T extends readonly { value: string }[]>(options: T): Set<string> =>
@@ -227,7 +226,7 @@ export function calculateWorkActivitySimilarity(
   if (preferenceEntries.length < 3) return null;
   const comparisons = preferenceEntries.flatMap(([id, rating]) => {
     const importance = occupationActivities[id];
-    return Number.isFinite(importance) && importance >= 1 && importance <= 5
+    return typeof importance === 'number' && Number.isFinite(importance) && importance >= 1 && importance <= 5
       ? [{ preference: rating, importance }]
       : [];
   });

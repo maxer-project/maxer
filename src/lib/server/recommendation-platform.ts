@@ -384,15 +384,10 @@ export async function syncOnetDatabase(): Promise<{
     transferableSkillCsv, softwareSkillCsv, taskCsv, abilitiesCsv,
     knowledgeCsv, essentialSkillsCsv, educationCsv, educationCategoriesCsv, workActivitiesCsv,
     workContextCsv, workContextCategoriesCsv, taskRatingsCsv, workValueCsv
-  ] = await Promise.all(ONET_FILES.map(downloadOnet));
-  if ([
-    occupationCsv, titleCsv, relatedCsv, interestCsv, jobZoneCsv,
-    transferableSkillCsv, softwareSkillCsv, taskCsv, abilitiesCsv,
-    knowledgeCsv, essentialSkillsCsv, educationCsv, educationCategoriesCsv, workActivitiesCsv,
-    workContextCsv, workContextCategoriesCsv, taskRatingsCsv, workValueCsv
-  ].some((item) => !item)) {
-    throw new Error('O*NET data download returned an incomplete file set.');
-  }
+  ] = await Promise.all(ONET_FILES.map(downloadOnet)) as [
+    string, string, string, string, string, string, string, string, string,
+    string, string, string, string, string, string, string, string, string
+  ];
 
   const occupations = records(occupationCsv).map((row) => ({
     code: getField(row, ['o*net-soc code', 'onet-soc code']),
