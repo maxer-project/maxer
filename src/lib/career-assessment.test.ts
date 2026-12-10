@@ -82,14 +82,14 @@ describe('Find My Career assessment', () => {
 
   it('validates and normalizes user-controlled career ranking weights', () => {
     const answers = completeAnswers();
-    const weights = { interest: 2, pay: 5, growth: 3, openings: 0, training: 4, workValues: 1, taskPreferences: 2, workActivities: 2, knowledge: 2, workContext: 2 };
+    const weights = { interest: 2, pay: 5, growth: 3, openings: 0, training: 4, workValues: 1, taskPreferences: 2, workActivities: 2, knowledge: 2 };
     expect(validateCareerAssessmentAnswers({ ...answers, rankingWeights: weights })).toBe(true);
     expect(validateCareerAssessmentAnswers({ ...answers, rankingWeights: { ...weights, extra: 1 } })).toBe(false);
-    expect(validateCareerAssessmentAnswers({ ...answers, rankingWeights: { interest: 0, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 0, workActivities: 0, knowledge: 0, workContext: 0 } })).toBe(false);
+    expect(validateCareerAssessmentAnswers({ ...answers, rankingWeights: { interest: 0, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 0, workActivities: 0, knowledge: 0 } })).toBe(false);
     expect(validateCareerAssessmentAnswers({ ...answers, rankingWeights: { ...weights, pay: 6 } })).toBe(false);
     expect(normalizeCareerRankingWeights(undefined, 'pay')).toMatchObject({ pay: 5 });
     expect(normalizeCareerRankingWeights({ interest: 0, pay: 5, growth: 0, openings: 0, training: 0, workValues: 0 })).toEqual({
-      interest: 0, pay: 5, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 2, resumeSkills: 2, workActivities: 2, knowledge: 2, workContext: 2
+      interest: 0, pay: 5, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 2, resumeSkills: 2, workActivities: 2, knowledge: 2
     });
     expect(validateCareerAssessmentAnswers({ ...answers, rankingWeights: { ...weights, resumeSkills: 0 } })).toBe(true);
     expect(defaultCareerRankingWeights()).toEqual(DEFAULT_CAREER_RANKING_WEIGHTS);

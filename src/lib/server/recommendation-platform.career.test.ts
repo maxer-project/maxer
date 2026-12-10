@@ -22,7 +22,7 @@ describe('O*NET career discovery data', () => {
       '2.D.1,Required Level of Education,RL,Required Level of Education,5,Associate degree or other 2-year degree',
       '2.D.1,Required Level of Education,RL,Required Level of Education,6,Bachelor degree',
       '2.D.1,Required Level of Education,RQ,Required Level of Education,6,Bachelor degree or equivalent'
-    ].join('\\n');
+    ].join('\n');
     expect(parseOnetEducationCategoryRows(csv)).toEqual([
       { elementId: '2.D.1', scaleId: 'RL', category: 5, description: 'Associate degree or other 2-year degree' },
       { elementId: '2.D.1', scaleId: 'RL', category: 6, description: 'Bachelor degree' },
@@ -30,7 +30,7 @@ describe('O*NET career discovery data', () => {
     ]);
   });
 
-  it('imports standardized O*NET 31.0 occupation evidence and suppresses low-precision rows', () => {
+  it('imports standardized O*NET 31.0 occupation evidence and preserves suppression metadata', () => {
     const csv = [
       'O*NET-SOC Code,Title,Element ID,Element Name,Scale ID,Scale Name,Category,Data Value,N,Standard Error,Lower CI Bound,Upper CI Bound,Recommend Suppress,Not Relevant,Date,Domain Source',
       '15-1252.00,Software Developers,4.A.1.a.1,Getting Information,IM,Importance,,4.12,30,0.2,3.7,4.5,N,N,2026-01,Analyst',
@@ -44,6 +44,13 @@ describe('O*NET career discovery data', () => {
         elementName: 'Getting Information', scaleId: 'IM', scaleName: 'Importance',
         category: -1, dataValue: 4.12, sampleSize: 30, standardError: 0.2,
         lowerCiBound: 3.7, upperCiBound: 4.5, recommendSuppress: false,
+        notRelevant: false, dateUpdated: '2026-01', domainSource: 'Analyst'
+      },
+      {
+        code: '15-1252.00', domain: 'work-activities', elementId: '4.A.1.a.1',
+        elementName: 'Getting Information', scaleId: 'IM', scaleName: 'Importance',
+        category: 3, dataValue: 70, sampleSize: 30, standardError: 0.2,
+        lowerCiBound: 69.5, upperCiBound: 70.5, recommendSuppress: true,
         notRelevant: false, dateUpdated: '2026-01', domainSource: 'Analyst'
       },
       {

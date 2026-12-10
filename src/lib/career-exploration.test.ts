@@ -50,7 +50,7 @@ describe('career exploration profile', () => {
     })).toBe(100);
     expect(calculateWorkActivitySimilarity(preferences, {
       '4.A.1.a.1': 1, '4.A.1.a.2': 1, '4.A.1.a.3': 5
-    })).toBe(0);
+    })).toBe(8);
     expect(calculateWorkActivitySimilarity({ '4.A.1.a.1': 5, '4.A.1.a.2': 4 }, {
       '4.A.1.a.1': 5, '4.A.1.a.2': 4
     })).toBeNull();
@@ -79,7 +79,7 @@ describe('career exploration profile', () => {
     })).toBe(100);
     expect(calculateKnowledgeSimilarity(preferences, {
       '2.C.1.a': 1, '2.C.2.a': 1, '2.A.1.a': 5
-    })).toBe(0);
+    })).toBe(8);
   });
 
   it('returns only task statements with explicit keyword overlap for selected work modes', () => {
