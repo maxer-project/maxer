@@ -62,7 +62,7 @@ function answers(): CareerAssessmentAnswers {
     trainingCommitment: 'four-years',
     minimumAnnualPay: 65000,
     priority: 'interest',
-    rankingWeights: { interest: 5, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 0, resumeSkills: 0, workActivities: 0 }
+    rankingWeights: { interest: 5, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 0, resumeSkills: 0, workActivities: 0, knowledge: 0 }
   };
 }
 
@@ -315,6 +315,27 @@ describe('Find My Career data and API', () => {
     removeSavedCareerAssessment(payload.assessment.id);
   });
 
+  it('compares subject preferences with O*NET occupation knowledge ratings', async () => {
+    const response = await createCareerAssessment(requestEvent('POST', '/api/career-assessments', {
+      ...answers(),
+      explorationProfile: {
+        ...DEFAULT_CAREER_EXPLORATION_PROFILE,
+        knowledgeRatings: { '2.C.1.a': 5, '2.C.2.a': 4, '2.A.1.a': 2 }
+      },
+      rankingWeights: { interest: 0, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 0, resumeSkills: 0, workActivities: 0, knowledge: 5 }
+    }));
+    expect(response.status).toBe(200);
+    const payload = await response.json() as { assessment: { id: string; matches: Array<{ onetCode: string; interestFit: string | null; interestCorrelation: number | null; rankingFactors: Record<string, number | null> }> } };
+    expect(payload.assessment.matches).toHaveLength(1);
+    expect(payload.assessment.matches[0]).toMatchObject({
+      onetCode: '10-1000.01',
+      rankingFactors: { knowledge: 100 }
+    });
+    expect(payload.assessment.matches[0]?.interestFit).toBeDefined();
+    expect(payload.assessment.matches[0]?.interestCorrelation).toBeDefined();
+    removeSavedCareerAssessment(payload.assessment.id);
+  });
+
   it('scores selected O*NET work activities independently of the official interest bands', async () => {
     const response = await createCareerAssessment(requestEvent('POST', '/api/career-assessments', {
       ...answers(),
@@ -344,6 +365,12 @@ describe('Find My Career data and API', () => {
     ]);
     expect(getCareerDataStatus().workActivityRows).toBe(3);
     expect(getCareerDataStatus().workActivityDataAvailable).toBe(false);
+    expect(getCareerDataStatus().knowledgeRows).toBe(3);
+    expect(getCareerKnowledgeOptions()).toEqual([
+      { id: '2.A.1.a', label: 'Mathematics' },
+      { id: '2.C.1.a', label: 'Computers and Electronics' },
+      { id: '2.C.2.a', label: 'Engineering and Technology' }
+    ]);
   });
 
   it('uses rated O*NET tasks to personalize recommendations without mixing task fit into interest bands', async () => {
