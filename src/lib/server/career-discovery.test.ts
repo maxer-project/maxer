@@ -109,6 +109,7 @@ beforeAll(() => {
     }
     const specialtyCode = '10-1000.01';
     addOccupation.run(specialtyCode, 'Specialty Instrument Technician', 'Maintains and calibrates specialized measurement instruments.');
+    addOccupation.run('99-9999.00', 'Summary Taxonomy Occupation', 'A taxonomy-only summary entry without individual occupational ratings.');
     addJobZone.run(specialtyCode, 2);
     codes.forEach((interest, position) => addInterest.run(specialtyCode, interest, [4, 5, 3, 2, 2, 4][position]!));
     addTask.run(specialtyCode, '1', 'Calibrate specialized measurement instruments and document test results.', 'Core');
@@ -391,6 +392,32 @@ describe('Find My Career data and API', () => {
       title: 'Specialty Instrument Technician',
       soc: '10-1000',
       description: expect.stringContaining('measurement instruments')
+    });
+  });
+
+  it('includes taxonomy-only O*NET occupations in search without inventing personalized evidence', () => {
+    const all = searchCareerCatalog({
+      query: '', category: '', profileType: 'all', minimumAnnualPay: 0,
+      minimumGrowth: null, maximumEducation: null, sort: 'title', page: 1, pageSize: 30
+    });
+    expect(all.total).toBe(803);
+    const summary = searchCareerCatalog({
+      query: 'Summary Taxonomy', category: '', profileType: 'all', minimumAnnualPay: 0,
+      minimumGrowth: null, maximumEducation: null, sort: 'title', page: 1, pageSize: 10
+    });
+    expect(summary.total).toBe(1);
+    expect(summary.careers[0]).toMatchObject({
+      onetCode: '99-9999.00',
+      profileCoverage: 'taxonomy-only',
+      matchScore: 0,
+      medianAnnualWage: null,
+      jobZone: null
+    });
+    expect(getCareerDetail('99-9999.00')).toMatchObject({
+      onetCode: '99-9999.00',
+      profileCoverage: 'taxonomy-only',
+      tasks: [],
+      interestCorrelation: null
     });
   });
 
