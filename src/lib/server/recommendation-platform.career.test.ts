@@ -1,7 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { parseOnetCareerInterestRows, parseOnetJobZoneRows, parseOnetSoftwareSkillRows, parseOnetTaskRows, parseOnetTransferableSkillRows, parseOnetWorkValueRows } from './recommendation-platform.js';
+import { parseOnetCareerInterestRows, parseOnetOccupationEvidenceRows, parseOnetJobZoneRows, parseOnetSoftwareSkillRows, parseOnetTaskRows, parseOnetTransferableSkillRows, parseOnetWorkValueRows } from './recommendation-platform.js';
 
 describe('O*NET career discovery data', () => {
+  it('imports standardized O*NET 31.0 occupation evidence and suppresses low-precision rows', () => {
+    const csv = [
+      'O*NET-SOC Code,Title,Element ID,Element Name,Scale ID,Scale Name,Category,Data Value,N,Standard Error,Lower CI Bound,Upper CI Bound,Recommend Suppress,Not Relevant,Date,Domain Source',
+      '15-1252.00,Software Developers,4.A.1.a.1,Getting Information,IM,Importance,,4.12,30,0.2,3.7,4.5,N,N,2026-01,Analyst',
+      '15-1252.00,Software Developers,4.A.1.a.1,Getting Information,IM,Importance,3,70,30,0.2,69.5,70.5,Y,N,2026-01,Analyst',
+      '15-1252.00,Software Developers,2.B.1.a,Active Listening,IM,Importance,,4.5,28,0.2,4.1,4.9,N,N,2026-01,Analyst',
+      ',Invalid,,Missing,IM,Importance,,4.1,20,0.2,3.7,4.5,N,N,2026-01,Analyst'
+    ].join('\\n');
+    expect(parseOnetOccupationEvidenceRows(csv, 'work-activities')).toEqual([
+      {
+        code: '15-1252.00', domain: 'work-activities', elementId: '4.A.1.a.1',
+        elementName: 'Getting Information', scaleId: 'IM', scaleName: 'Importance',
+        category: -1, dataValue: 4.12, sampleSize: 30, standardError: 0.2,
+        lowerCiBound: 3.7, upperCiBound: 4.5, recommendSuppress: false,
+        notRelevant: false, dateUpdated: '2026-01', domainSource: 'Analyst'
+      },
+      {
+        code: '15-1252.00', domain: 'work-activities', elementId: '2.B.1.a',
+        elementName: 'Active Listening', scaleId: 'IM', scaleName: 'Importance',
+        category: -1, dataValue: 4.5, sampleSize: 28, standardError: 0.2,
+        lowerCiBound: 4.1, upperCiBound: 4.9, recommendSuppress: false,
+        notRelevant: false, dateUpdated: '2026-01', domainSource: 'Analyst'
+      }
+    ]);
+  });
+
+  it('uses task identifiers as evidence keys for occupation task ratings', () => {
+    const csv = [
+      'O*NET-SOC Code,Title,Task ID,Task,Scale ID,Scale Name,Category,Data Value,N',
+      '15-1252.00,Software Developers,12,"Develop software tests.",IM,Importance,,4.2,24'
+    ].join('\\n');
+    expect(parseOnetOccupationEvidenceRows(csv, 'task-ratings')).toMatchObject([
+      { code: '15-1252.00', domain: 'task-ratings', elementId: '12', elementName: 'Develop software tests.', dataValue: 4.2 }
+    ]);
+  });
+
   it('imports the current four-level O*NET 31.0 Job Zone mapping and rejects invalid zones', () => {
     const csv = [
       'O*NET-SOC Code,Title,Job Zone,Date,Domain Source',
