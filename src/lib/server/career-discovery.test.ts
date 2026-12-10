@@ -493,7 +493,13 @@ describe('Find My Career data and API', () => {
       onetCode: '99-9999.00',
       profileCoverage: 'taxonomy-only',
       tasks: [],
-      interestCorrelation: null
+      matchScore: null,
+      interestScore: null,
+      interestCorrelation: null,
+      interestFit: null,
+      educationFit: null,
+      workValueFit: null,
+      assessmentMatch: null
     });
   });
 

@@ -1094,7 +1094,14 @@ interface CareerEvidenceGroup {
   items: CareerEvidenceItem[];
 }
 
-export interface CareerDetail extends CareerMatch {
+export interface CareerDetail extends Omit<CareerMatch, 'matchScore' | 'interestScore' | 'interestCorrelation' | 'interestFit' | 'educationFit' | 'workValueFit' | 'highlights' | 'rankingFactors' | 'rankingCoverage' | 'workStyleEvidence'> {
+  matchScore: number | null;
+  interestScore: number | null;
+  interestCorrelation: number | null;
+  interestFit: CareerInterestFit | null;
+  educationFit: number | null;
+  workValueFit: number | null;
+  highlights: string[];
   jobZone: number | null;
   description: string;
   tasks: Array<{ text: string; type: string }>;
@@ -1174,14 +1181,16 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
     const relatedSoc = item.code.slice(0, 7), relatedMarket = market.get(relatedSoc);
     return { soc: relatedSoc, onetCode: item.code, title: item.title, medianAnnualWage: relatedMarket?.medianAnnualWage ?? null, annualMeanWage: relatedMarket?.annualMeanWage ?? null, growthPercent: relatedMarket?.growthPercent ?? null };
   }).filter((item, index, list) => item.soc !== soc && list.findIndex((candidate) => candidate.soc === item.soc) === index).slice(0, 8);
-  const match: CareerMatch = {
-    soc, onetCode: profile.code, title: profile.title,
-    matchScore: assessmentMatch?.matchScore ?? 0,
-    interestScore: assessmentMatch?.interestScore ?? 0,
+  return {
+    soc,
+    onetCode: profile.code,
+    title: profile.title,
+    matchScore: assessmentMatch?.matchScore ?? null,
+    interestScore: assessmentMatch?.interestScore ?? null,
     interestCorrelation: assessmentMatch?.interestCorrelation ?? null,
     interestFit: assessmentMatch?.interestFit ?? null,
     jobZone: profile.jobZone,
-    educationFit: assessmentMatch?.educationFit ?? 0,
+    educationFit: assessmentMatch?.educationFit ?? null,
     medianAnnualWage: occupationMarket?.medianAnnualWage ?? null,
     annualMeanWage: occupationMarket?.annualMeanWage ?? null,
     workValueFit: assessmentMatch?.workValueFit ?? null,
@@ -1190,17 +1199,22 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
     typicalEducation: occupationMarket?.typicalEducation ?? null,
     relatedWorkExperience: occupationMarket?.relatedWorkExperience ?? null,
     typicalOnTheJobTraining: occupationMarket?.typicalOnTheJobTraining ?? null,
-    highlights: assessmentMatch?.highlights ?? []
-  };
-  return {
-    ...match,
+    highlights: assessmentMatch?.highlights ?? [],
     profileCoverage,
-    jobZone: profile.jobZone,
     description: profile.description,
     tasks,
     occupationEvidence,
     relatedCareers,
-    assessmentMatch: assessmentMatch ? { matchScore: assessmentMatch.matchScore, interestScore: assessmentMatch.interestScore, interestCorrelation: assessmentMatch.interestCorrelation ?? null, interestFit: assessmentMatch.interestFit ?? null, jobZone: profile.jobZone, educationFit: assessmentMatch.educationFit, workValueFit: assessmentMatch.workValueFit, highlights: assessmentMatch.highlights } : null,
+    assessmentMatch: assessmentMatch ? {
+      matchScore: assessmentMatch.matchScore,
+      interestScore: assessmentMatch.interestScore,
+      interestCorrelation: assessmentMatch.interestCorrelation ?? null,
+      interestFit: assessmentMatch.interestFit ?? null,
+      jobZone: profile.jobZone,
+      educationFit: assessmentMatch.educationFit,
+      workValueFit: assessmentMatch.workValueFit,
+      highlights: assessmentMatch.highlights
+    } : null,
     marketReferencePeriod: snapshot?.employmentReferencePeriod ?? null,
     marketPublishedAt: snapshot?.projectionsPublishedAt ?? null,
     marketFetchedAt: snapshot?.fetchedAt ?? null,
@@ -1209,4 +1223,3 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
     blsSourceUrl: snapshot?.projectionsSourceUrl ?? 'https://www.bls.gov/emp/tables/occupational-projections-and-characteristics.htm',
     onetSourceUrl: 'https://www.onetonline.org/link/summary/' + encodeURIComponent(profile.code)
   };
-}
