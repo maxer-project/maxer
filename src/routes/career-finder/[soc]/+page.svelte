@@ -405,7 +405,7 @@
               <ul>
                 {#each group.items as item (item.id + '-' + item.scaleId + '-' + item.category)}
                   <li>
-                    <span>{item.name}{#if item.category >= 0} · Category {item.category}{/if}</span>
+                    <span>{item.name}{#if item.categoryDescription} · {item.categoryDescription}{:else if item.category >= 0} · Category {item.category}{/if}</span>
                     <strong>{item.dataValue.toFixed(1)} <small>{item.scaleName}</small></strong>
                     {#if item.lowerCiBound !== null && item.upperCiBound !== null}
                       <small class="career-evidence-confidence">Range {item.lowerCiBound.toFixed(1)}–{item.upperCiBound.toFixed(1)}{#if item.sampleSize !== null} · n={item.sampleSize}{/if}</small>
