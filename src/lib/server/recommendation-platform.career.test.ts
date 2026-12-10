@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { parseOnetCareerInterestRows, parseOnetOccupationEvidenceRows, parseOnetJobZoneRows, parseOnetSoftwareSkillRows, parseOnetTaskRows, parseOnetTransferableSkillRows, parseOnetWorkValueRows } from './recommendation-platform.js';
+import { parseOnetCareerInterestRows, parseOnetOccupationEvidenceRows, parseOnetEducationCategoryRows, parseOnetJobZoneRows, parseOnetSoftwareSkillRows, parseOnetTaskRows, parseOnetTransferableSkillRows, parseOnetWorkValueRows } from './recommendation-platform.js';
 
 describe('O*NET career discovery data', () => {
+  it('imports readable Required Level of Education categories from O*NET 31.0', () => {
+    const csv = [
+      'Element ID,Element Name,Scale ID,Scale Name,Category,Category Description',
+      '2.D.1,Required Level of Education,RL,Required Level of Education,5,Associate degree or other 2-year degree',
+      '2.D.1,Required Level of Education,RL,Required Level of Education,6,Bachelor degree',
+      '2.D.1,Required Level of Education,RQ,Required Level of Education,6,Bachelor degree or equivalent'
+    ].join('\\n');
+    expect(parseOnetEducationCategoryRows(csv)).toEqual([
+      { elementId: '2.D.1', scaleId: 'RL', category: 5, description: 'Associate degree or other 2-year degree' },
+      { elementId: '2.D.1', scaleId: 'RL', category: 6, description: 'Bachelor degree' },
+      { elementId: '2.D.1', scaleId: 'RQ', category: 6, description: 'Bachelor degree or equivalent' }
+    ]);
+  });
+
   it('imports standardized O*NET 31.0 occupation evidence and suppresses low-precision rows', () => {
     const csv = [
       'O*NET-SOC Code,Title,Element ID,Element Name,Scale ID,Scale Name,Category,Data Value,N,Standard Error,Lower CI Bound,Upper CI Bound,Recommend Suppress,Not Relevant,Date,Domain Source',
