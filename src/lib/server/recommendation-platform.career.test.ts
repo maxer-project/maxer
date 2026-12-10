@@ -9,7 +9,7 @@ describe('O*NET career discovery data', () => {
       '15-1252.00,Software Developers,4.A.1.a.1,Getting Information,IM,Importance,3,70,30,0.2,69.5,70.5,Y,N,2026-01,Analyst',
       '15-1252.00,Software Developers,2.B.1.a,Active Listening,IM,Importance,,4.5,28,0.2,4.1,4.9,N,N,2026-01,Analyst',
       ',Invalid,,Missing,IM,Importance,,4.1,20,0.2,3.7,4.5,N,N,2026-01,Analyst'
-    ].join('\\n');
+    ].join('\n');
     expect(parseOnetOccupationEvidenceRows(csv, 'work-activities')).toEqual([
       {
         code: '15-1252.00', domain: 'work-activities', elementId: '4.A.1.a.1',
@@ -32,7 +32,7 @@ describe('O*NET career discovery data', () => {
     const csv = [
       'O*NET-SOC Code,Title,Task ID,Task,Scale ID,Scale Name,Category,Data Value,N',
       '15-1252.00,Software Developers,12,"Develop software tests.",IM,Importance,,4.2,24'
-    ].join('\\n');
+    ].join('\n');
     expect(parseOnetOccupationEvidenceRows(csv, 'task-ratings')).toMatchObject([
       { code: '15-1252.00', domain: 'task-ratings', elementId: '12', elementName: 'Develop software tests.', dataValue: 4.2 }
     ]);
