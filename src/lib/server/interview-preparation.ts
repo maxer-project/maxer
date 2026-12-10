@@ -3,9 +3,9 @@ import { parseJobContent } from '#lib/job-content.js';
 import { listResumeEvidenceSnippets } from './resume-preparation.js';
 import { getDatabase } from './db/index.js';
 
-export type InterviewFormat = 'unspecified' | 'phone' | 'video' | 'onsite' | 'panel' | 'technical' | 'other';
+type InterviewFormat = 'unspecified' | 'phone' | 'video' | 'onsite' | 'panel' | 'technical' | 'other';
 
-export interface InterviewRound {
+interface InterviewRound {
   id: string;
   name: string;
   scheduledAt: string | null;
