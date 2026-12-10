@@ -10,7 +10,6 @@
   export let value: CareerExplorationProfile;
   export let activityOptions: CareerActivityOption[] = [];
   export let knowledgeOptions: CareerActivityOption[] = [];
-  export let contextOptions: CareerActivityOption[] = [];
 
   type SingleField = 'stage' | 'environment' | 'collaboration' | 'pace' | 'investment' | 'timeline';
 
@@ -32,7 +31,7 @@
     value = { ...value, priorities: next };
   }
 
-  type PreferenceField = 'activityRatings' | 'knowledgeRatings' | 'contextRatings';
+  type PreferenceField = 'activityRatings' | 'knowledgeRatings';
 
   function setPreferenceRating(field: PreferenceField, id: string, rating: number) {
     const ratings = { ...value[field], [id]: rating };
@@ -136,16 +135,6 @@
     ratings={value.knowledgeRatings}
     onRate={(id, rating) => setPreferenceRating('knowledgeRatings', id, rating)}
     onClear={(id) => clearPreferenceRating('knowledgeRatings', id)}
-  />
-  <CareerPreferenceRatingGroup
-    title="Rate working conditions that matter to you"
-    description="These are O*NET working-condition descriptors, such as contact with others, time pressure, and exposure to conditions at work. Rate how much each condition would suit you. They describe occupation-level patterns, not the policy or environment of a particular employer."
-    emptyMessage="O*NET working-condition ratings are not available yet. Maxer will not infer a work-environment match from missing data."
-    namePrefix="career-context"
-    options={contextOptions}
-    ratings={value.contextRatings}
-    onRate={(id, rating) => setPreferenceRating('contextRatings', id, rating)}
-    onClear={(id) => clearPreferenceRating('contextRatings', id)}
   />
   <fieldset class="career-exploration-choice-group">
     <legend>What would you strongly prefer to avoid?</legend>
