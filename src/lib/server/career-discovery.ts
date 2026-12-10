@@ -1099,6 +1099,7 @@ export interface CareerEvidenceItem {
   scaleId: string;
   scaleName: string;
   category: number;
+  categoryDescription: string | null;
   dataValue: number;
   sampleSize: number | null;
   standardError: number | null;
@@ -1145,7 +1146,7 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
     LIMIT 8
   `).all(profile.code) as Array<{ text: string; type: string }>;
   const evidenceRows = client.prepare(
-    "SELECT domain,element_id AS id,element_name AS name,scale_id AS scaleId,scale_name AS scaleName,category,data_value AS dataValue,sample_size AS sampleSize,standard_error AS standardError,lower_ci_bound AS lowerCiBound,upper_ci_bound AS upperCiBound FROM onet_occupation_evidence WHERE occupation_code=? AND domain IN ('abilities','knowledge','essential-skills','education','work-activities','work-context') AND recommend_suppress=0 AND not_relevant=0 ORDER BY domain,CASE scale_id WHEN 'IM' THEN 0 ELSE 1 END,data_value DESC,element_id"
+    "SELECT e.domain,e.element_id AS id,e.element_name AS name,e.scale_id AS scaleId,e.scale_name AS scaleName,e.category,c.category_description AS categoryDescription,e.data_value AS dataValue,e.sample_size AS sampleSize,e.standard_error AS standardError,e.lower_ci_bound AS lowerCiBound,e.upper_ci_bound AS upperCiBound FROM onet_occupation_evidence e LEFT JOIN onet_education_categories c ON c.element_id=e.element_id AND c.scale_id=e.scale_id AND c.category=e.category WHERE e.occupation_code=? AND e.domain IN ('abilities','knowledge','essential-skills','education','work-activities','work-context') AND e.recommend_suppress=0 AND e.not_relevant=0 ORDER BY e.domain,CASE e.scale_id WHEN 'IM' THEN 0 ELSE 1 END,e.data_value DESC,e.element_id"
   ).all(profile.code) as Array<CareerEvidenceItem & { domain: CareerEvidenceGroup['domain'] }>;
   const evidenceByDomain = new Map<CareerEvidenceGroup['domain'], CareerEvidenceItem[]>();
   for (const row of evidenceRows) {
@@ -1157,6 +1158,7 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
         scaleId: row.scaleId,
         scaleName: row.scaleName,
         category: Number(row.category),
+        categoryDescription: row.categoryDescription ?? null,
         dataValue: Number(row.dataValue),
         sampleSize: row.sampleSize === null ? null : Number(row.sampleSize),
         standardError: row.standardError === null ? null : Number(row.standardError),
