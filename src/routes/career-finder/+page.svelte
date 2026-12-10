@@ -628,7 +628,7 @@
             <small>Optional target used when earning potential has a nonzero ranking weight. Without a target, Maxer uses relative national median-wage position.</small>
           </label>
         </div>
-        <CareerExplorationQuestions bind:value={explorationProfile} activityOptions={data.careerActivityOptions} knowledgeOptions={data.careerKnowledgeOptions} />
+        <CareerExplorationQuestions bind:value={explorationProfile} activityOptions={data.careerActivityOptions} knowledgeOptions={data.careerKnowledgeOptions} contextOptions={data.careerContextOptions} />
         <section class="career-ranking-controls" aria-labelledby="career-ranking-heading">
           <div>
             <h3 id="career-ranking-heading">Control how Maxer ranks your suggestions</h3>
