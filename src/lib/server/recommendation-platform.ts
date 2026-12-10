@@ -428,6 +428,7 @@ export async function syncOnetDatabase(): Promise<{
   const validTasks = tasks.filter((item) => codes.has(item.code));
   const validWorkValues = workValueRows.filter((item) => codes.has(item.code));
   const validEvidence = occupationEvidence.filter((item) => codes.has(item.code));
+  const evidenceCount = (domain: OnetOccupationEvidenceDomain) => validEvidence.filter((item) => item.domain === domain).length;
   const workActivities = validEvidence.filter((item) =>
     item.domain === 'work-activities' && item.scaleId === 'IM' &&
     item.category === -1 && !item.recommendSuppress && !item.notRelevant
@@ -436,7 +437,11 @@ export async function syncOnetDatabase(): Promise<{
     validInterests.length < 4000 || validJobZones.length < 800 ||
     validTransferableSkills.length < 15000 || validSoftwareSkills.length < 20000 ||
     validTasks.length < 15000 || validWorkValues.length < 4000 ||
-    validEvidence.length < 650000 || workActivities < 70000
+    validEvidence.length < 650000 || workActivities < 30000 ||
+    evidenceCount('abilities') < 90000 || evidenceCount('knowledge') < 58000 ||
+    evidenceCount('essential-skills') < 17000 || evidenceCount('education') < 11000 ||
+    evidenceCount('work-activities') < 70000 || evidenceCount('work-context') < 290000 ||
+    evidenceCount('task-ratings') < 160000
   ) {
     throw new Error('O*NET evidence did not match enough occupation records; existing data was not changed.');
   }
