@@ -1223,3 +1223,4 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
     blsSourceUrl: snapshot?.projectionsSourceUrl ?? 'https://www.bls.gov/emp/tables/occupational-projections-and-characteristics.htm',
     onetSourceUrl: 'https://www.onetonline.org/link/summary/' + encodeURIComponent(profile.code)
   };
+}
