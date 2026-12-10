@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   CAREER_EXPLORATION_OPTIONS,
   DEFAULT_CAREER_EXPLORATION_PROFILE,
-  calculateContextSimilarity,
   calculateKnowledgeSimilarity,
   calculateWorkActivitySimilarity,
   findCareerWorkStyleEvidence,
@@ -80,42 +79,6 @@ describe('career exploration profile', () => {
     })).toBe(100);
     expect(calculateKnowledgeSimilarity(preferences, {
       '2.C.1.a': 1, '2.C.2.a': 1, '2.A.1.a': 5
-    })).toBe(0);
-  });
-
-  it('validates and compares working condition preferences with occupation context ratings', () => {
-    const preferences = { '4.C.1.a.1': 5, '4.C.1.a.2': 4, '4.C.1.a.3': 1 };
-    expect(validateCareerExplorationProfile({
-      ...DEFAULT_CAREER_EXPLORATION_PROFILE,
-      contextRatings: preferences
-    })).toBe(true);
-    expect(validateCareerExplorationProfile({
-      ...DEFAULT_CAREER_EXPLORATION_PROFILE,
-      contextRatings: { '4.C.1.a.1': 6 }
-    })).toBe(false);
-    expect(calculateContextSimilarity(preferences, {
-      '4.C.1.a.1': 5, '4.C.1.a.2': 4, '4.C.1.a.3': 1
-    })).toBe(100);
-    expect(calculateContextSimilarity(preferences, {
-      '4.C.1.a.1': 1, '4.C.1.a.2': 1, '4.C.1.a.3': 5
-    })).toBe(0);
-  });
-
-  it('validates and compares working condition preferences with O*NET context ratings', () => {
-    const preferences = { '4.C.1.a.1': 5, '4.C.1.a.2': 4, '4.C.1.a.3': 1 };
-    expect(validateCareerExplorationProfile({
-      ...DEFAULT_CAREER_EXPLORATION_PROFILE,
-      contextRatings: preferences
-    })).toBe(true);
-    expect(validateCareerExplorationProfile({
-      ...DEFAULT_CAREER_EXPLORATION_PROFILE,
-      contextRatings: { '4.C.1.a.1': 6 }
-    })).toBe(false);
-    expect(calculateContextSimilarity(preferences, {
-      '4.C.1.a.1': 5, '4.C.1.a.2': 4, '4.C.1.a.3': 1
-    })).toBe(100);
-    expect(calculateContextSimilarity(preferences, {
-      '4.C.1.a.1': 1, '4.C.1.a.2': 1, '4.C.1.a.3': 5
     })).toBe(0);
   });
 

@@ -245,9 +245,3 @@ export function calculateKnowledgeSimilarity(
   return calculateWorkActivitySimilarity(preferences, occupationKnowledge);
 }
 
-export function calculateContextSimilarity(
-  preferences: Record<string, number> | undefined,
-  occupationContext: Readonly<Record<string, number>>
-): number | null {
-  return calculateWorkActivitySimilarity(preferences, occupationContext);
-}
