@@ -17,7 +17,7 @@ import {
   type CareerAssessmentAnswers,
   type CareerInterestProfile
 } from '#lib/career-assessment.js';
-import { calculateWorkActivitySimilarity, findCareerWorkStyleEvidence, type CareerActivityOption, type CareerWorkStyleEvidence } from '#lib/career-exploration.js';
+import { calculateKnowledgeSimilarity, calculateWorkActivitySimilarity, findCareerWorkStyleEvidence, type CareerActivityOption, type CareerWorkStyleEvidence } from '#lib/career-exploration.js';
 import { getDatabase } from './db/index.js';
 
 interface MarketOccupation {
@@ -54,6 +54,7 @@ interface OccupationProfile {
   transferableSkills: Array<{ name: string; importanceScore: number; levelScore: number }>;
   softwareSkills: Array<{ name: string; hotTechnology: boolean; inDemand: boolean }>;
   workActivities: Record<string, number>;
+  knowledge: Record<string, number>;
 }
 interface CareerMatch {
   soc: string;
@@ -97,6 +98,7 @@ export interface CareerDataStatus {
   softwareSkillRows: number;
   occupationEvidenceRows: number;
   workActivityRows: number;
+  knowledgeRows: number;
   careerSkillDataAvailable: boolean;
   confirmedResumeSkillCount: number;
   workValueDataAvailable: boolean;
@@ -142,6 +144,15 @@ function readOccupationProfiles(includeMatchingEvidence = false): OccupationProf
     ORDER BY o.code
   `).all() as Array<{ code: string; title: string; description: string; interestCode: string; interestScore: number; jobZone: number | null }>;
   const grouped = new Map<string, OccupationProfile>();
+  const knowledgeRows = includeMatchingEvidence ? getDatabase().sqlite.prepare(
+    "SELECT occupation_code AS occupationCode,element_id AS elementId,data_value AS dataValue FROM onet_occupation_evidence WHERE domain='knowledge' AND scale_id='IM' AND category=-1 AND recommend_suppress=0 AND not_relevant=0 ORDER BY occupation_code,element_id"
+  ).all() as Array<{ occupationCode: string; elementId: string; dataValue: number }> : [];
+  const knowledgeByCode = new Map<string, OccupationProfile['knowledge']>();
+  for (const row of knowledgeRows) {
+    const knowledge = knowledgeByCode.get(row.occupationCode) ?? {};
+    knowledge[row.elementId] = Number(row.dataValue);
+    knowledgeByCode.set(row.occupationCode, knowledge);
+  }
   const workActivityRows = includeMatchingEvidence ? getDatabase().sqlite.prepare(
     "SELECT occupation_code AS occupationCode,element_id AS elementId,data_value AS dataValue FROM onet_occupation_evidence WHERE domain='work-activities' AND scale_id='IM' AND category=-1 AND recommend_suppress=0 AND not_relevant=0 ORDER BY occupation_code,element_id"
   ).all() as Array<{ occupationCode: string; elementId: string; dataValue: number }> : [];
@@ -200,7 +211,8 @@ function readOccupationProfiles(includeMatchingEvidence = false): OccupationProf
         tasks: tasksByCode.get(row.code) ?? [],
         transferableSkills: transferableSkillsByCode.get(row.code) ?? [],
         softwareSkills: softwareSkillsByCode.get(row.code) ?? [],
-        workActivities: workActivitiesByCode.get(row.code) ?? {}
+        workActivities: workActivitiesByCode.get(row.code) ?? {},
+        knowledge: knowledgeByCode.get(row.code) ?? {}
       };
       grouped.set(row.code, occupation);
     }
@@ -597,6 +609,9 @@ function rankCareerMatches(answers: CareerAssessmentAnswers, ownerId: number): C
         : null,
       workActivities: weights.workActivities > 0
         ? calculateWorkActivitySimilarity(answers.explorationProfile?.activityRatings, profile.workActivities)
+        : null,
+      knowledge: weights.knowledge > 0
+        ? calculateKnowledgeSimilarity(answers.explorationProfile?.knowledgeRatings, profile.knowledge)
         : null
     };
     const legacyInterestWeight = answers.priority === 'interest' ? 0.68 : answers.priority === 'shorter-training' ? 0.5 : 0.58;
@@ -658,6 +673,12 @@ export function getCareerActivityOptions(): CareerActivityOption[] {
   ).all() as CareerActivityOption[];
 }
 
+export function getCareerKnowledgeOptions(): CareerActivityOption[] {
+  return getDatabase().sqlite.prepare(
+    "SELECT DISTINCT element_id AS id,element_name AS label FROM onet_occupation_evidence WHERE domain='knowledge' AND scale_id='IM' AND category=-1 AND recommend_suppress=0 AND not_relevant=0 ORDER BY element_id LIMIT 50"
+  ).all() as CareerActivityOption[];
+}
+
 export function getCareerDataStatus(): CareerDataStatus {
   const client = getDatabase().sqlite;
   const occupations = (client.prepare('SELECT COUNT(*) AS count FROM onet_occupations').get() as { count: number }).count;
@@ -673,13 +694,14 @@ export function getCareerDataStatus(): CareerDataStatus {
   const evidenceByDomain = new Map(evidenceCounts.map((item) => [item.domain, item.count]));
   const occupationEvidenceRows = evidenceCounts.reduce((sum, item) => sum + item.count, 0);
   const workActivityRows = evidenceByDomain.get('work-activities') ?? 0;
+  const knowledgeRows = evidenceByDomain.get('knowledge') ?? 0;
 
   const confirmedResumeSkillCount = (client.prepare("SELECT COUNT(*) AS count FROM resume_profile_entries e INNER JOIN resume_profiles p ON p.id=e.profile_id WHERE p.id=1 AND p.confirmed_at IS NOT NULL AND e.section='skills' AND e.entry_type='skill'").get() as { count: number }).count;
   const market = readMarketSnapshot();
   return {
     ready: occupations >= 800 && interestProfiles >= 4000 && jobZoneRows >= 800,
     occupations, interestProfiles, tasks, workValueRows, jobZoneRows, transferableSkillRows, softwareSkillRows,
-    occupationEvidenceRows, workActivityRows,
+    occupationEvidenceRows, workActivityRows, knowledgeRows,
     careerSkillDataAvailable: transferableSkillRows >= 15000 && softwareSkillRows >= 20000,
     confirmedResumeSkillCount,
     workValueDataAvailable: workValueRows >= 4000,
