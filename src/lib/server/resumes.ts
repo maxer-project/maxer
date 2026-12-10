@@ -264,13 +264,6 @@ export function deleteResumeDocument(id: string): boolean {
   return true;
 }
 
-export function removeAllResumeFiles(): void {
-  const directory = resumeDirectory();
-  if (!existsSync(directory)) return;
-  const info = lstatSync(directory);
-  if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('Resume storage directory is not a private directory.');
-  rmSync(directory, { recursive: true });
-}
 
 export function exportResumeFiles(): ResumeExportFile[] {
   const rows = getDatabase().sqlite.prepare('SELECT id, original_filename, media_type, size_bytes, sha256, storage_key, created_at FROM resume_documents ORDER BY created_at, id').all() as ResumeRow[];
