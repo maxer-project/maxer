@@ -809,6 +809,7 @@ interface CareerCatalogItem extends CareerMatch {
   description: string;
   category: string;
   sampleTask: string | null;
+  profileCoverage: 'detailed' | 'taxonomy-only';
 }
 export interface CareerCatalogResult {
   careers: CareerCatalogItem[];
@@ -824,11 +825,17 @@ function careerCategory(soc: string): string {
 
 export function searchCareerCatalog(filters: CareerCatalogFilters): CareerCatalogResult {
   const client = getDatabase().sqlite;
-  const profiles = readOccupationProfiles();
+  const detailedProfiles = new Map(readOccupationProfiles().map((profile) => [profile.code, profile]));
+  const occupations = client.prepare(
+    "SELECT code,title,description FROM onet_occupations WHERE code GLOB '[0-9][0-9]-[0-9][0-9][0-9][0-9].[0-9][0-9]' ORDER BY code"
+  ).all() as Array<{ code: string; title: string; description: string }>;
   const market = marketBySoc(readMarketSnapshot());
   const taskRows = client.prepare(
     "SELECT occupation_code AS code,task_text AS text FROM onet_occupation_tasks WHERE lower(task_type)='core' ORDER BY occupation_code,task_id"
   ).all() as Array<{ code: string; text: string }>;
+  const titleRows = client.prepare(
+    'SELECT occupation_code AS code,title FROM onet_job_titles ORDER BY occupation_code,title'
+  ).all() as Array<{ code: string; title: string }>;
   const firstTask = new Map<string, string>();
   const allTasks = new Map<string, string[]>();
   for (const task of taskRows) {
@@ -837,29 +844,46 @@ export function searchCareerCatalog(filters: CareerCatalogFilters): CareerCatalo
     groupedTasks.push(task.text);
     allTasks.set(task.code, groupedTasks);
   }
+  const aliasesByCode = new Map<string, string[]>();
+  for (const item of titleRows) {
+    const aliases = aliasesByCode.get(item.code) ?? [];
+    aliases.push(item.title);
+    aliasesByCode.set(item.code, aliases);
+  }
   const queryTokens = filters.query.toLocaleLowerCase('en-US').trim().split(/\s+/).filter(Boolean);
   const careers: CareerCatalogItem[] = [];
-  for (const profile of profiles) {
-    const occupationMarket = market.get(profile.soc);
-    if (filters.category && profile.soc.slice(0, 2) !== filters.category) continue;
-    if (filters.profileType === 'core' && !profile.code.endsWith('.00')) continue;
-    if (filters.profileType === 'specialty' && profile.code.endsWith('.00')) continue;
+  for (const occupation of occupations) {
+    const code = occupation.code;
+    const soc = code.slice(0, 7);
+    if (!/^\d{2}-\d{4}$/.test(soc)) continue;
+    const profile = detailedProfiles.get(code);
+    const occupationMarket = market.get(soc);
+    if (filters.category && soc.slice(0, 2) !== filters.category) continue;
+    if (filters.profileType === 'core' && !code.endsWith('.00')) continue;
+    if (filters.profileType === 'specialty' && code.endsWith('.00')) continue;
     if (filters.minimumAnnualPay > 0 && (occupationMarket?.medianAnnualWage ?? -1) < filters.minimumAnnualPay) continue;
     if (filters.minimumGrowth !== null && (occupationMarket?.growthPercent ?? Number.NEGATIVE_INFINITY) < filters.minimumGrowth) continue;
     if (filters.maximumEducation !== null) {
       const required = educationRequirementLevel(occupationMarket?.typicalEducation);
-      if (required !== null && required > filters.maximumEducation) continue;
-      if (required === null) continue;
+      if (required === null || required > filters.maximumEducation) continue;
     }
-    const sampleTask = firstTask.get(profile.code) ?? null;
-    const searchable = [profile.title, profile.description, ...(allTasks.get(profile.code) ?? [])].join(' ').toLocaleLowerCase('en-US');
+    const sampleTask = firstTask.get(code) ?? null;
+    const searchable = [
+      occupation.title,
+      occupation.description,
+      ...(aliasesByCode.get(code) ?? []),
+      ...(allTasks.get(code) ?? [])
+    ].join(' ').toLocaleLowerCase('en-US');
     if (queryTokens.length && !queryTokens.every((token) => searchable.includes(token))) continue;
     careers.push({
-      soc: profile.soc,
-      onetCode: profile.code,
-      title: profile.title,
+      soc,
+      onetCode: code,
+      title: occupation.title,
       matchScore: 0,
       interestScore: 0,
+      interestCorrelation: null,
+      interestFit: null,
+      jobZone: profile?.jobZone ?? null,
       educationFit: 0,
       medianAnnualWage: occupationMarket?.medianAnnualWage ?? null,
       annualMeanWage: occupationMarket?.annualMeanWage ?? null,
@@ -869,10 +893,11 @@ export function searchCareerCatalog(filters: CareerCatalogFilters): CareerCatalo
       typicalEducation: occupationMarket?.typicalEducation ?? null,
       relatedWorkExperience: occupationMarket?.relatedWorkExperience ?? null,
       typicalOnTheJobTraining: occupationMarket?.typicalOnTheJobTraining ?? null,
-      description: profile.description,
-      category: careerCategory(profile.soc),
+      description: occupation.description,
+      category: careerCategory(soc),
       sampleTask,
-      highlights: []
+      highlights: [],
+      profileCoverage: profile ? 'detailed' : 'taxonomy-only'
     });
   }
   careers.sort((left, right) => {
@@ -1037,6 +1062,7 @@ export interface CareerDetail extends CareerMatch {
   marketRefreshFailed: boolean;
   blsSourceUrl: string;
   onetSourceUrl: string;
+  profileCoverage: 'detailed' | 'taxonomy-only';
 }
 
 export function getCareerDetail(occupationCode: string): CareerDetail | null {
@@ -1046,6 +1072,8 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
     ? client.prepare("SELECT o.code,o.title,o.description,j.job_zone AS jobZone FROM onet_occupations o LEFT JOIN onet_occupation_job_zones j ON j.occupation_code=o.code WHERE o.code=? LIMIT 1").get(occupationCode) as { code: string; title: string; description: string; jobZone: number | null } | undefined
     : client.prepare("SELECT o.code,o.title,o.description,j.job_zone AS jobZone FROM onet_occupations o LEFT JOIN onet_occupation_job_zones j ON j.occupation_code=o.code WHERE substr(o.code,1,7)=? ORDER BY CASE WHEN o.code LIKE '%.00' THEN 0 ELSE 1 END,o.code LIMIT 1").get(occupationCode) as { code: string; title: string; description: string; jobZone: number | null } | undefined;
   if (!profile) return null;
+  const profileInterestCount = (client.prepare('SELECT COUNT(DISTINCT interest_code) AS count FROM onet_career_interests WHERE occupation_code=?').get(profile.code) as { count: number }).count;
+  const profileCoverage = profileInterestCount === 6 ? 'detailed' : 'taxonomy-only';
   const soc = profile.code.slice(0, 7);
   const tasks = client.prepare(`
     SELECT task_text AS text,task_type AS type FROM onet_occupation_tasks
@@ -1088,6 +1116,7 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
   };
   return {
     ...match,
+    profileCoverage,
     jobZone: profile.jobZone,
     description: profile.description,
     tasks,
