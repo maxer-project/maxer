@@ -124,6 +124,14 @@ beforeAll(() => {
     addOccupationEvidence.run(specialtyCode, 'work-activities', '4.A.1.a.1', 'Getting Information', 'IM', 'Importance', -1, 5, 30, 0.1, 4.8, 5.0, 0, 0, '2026-08', 'Analyst');
     addOccupationEvidence.run(specialtyCode, 'work-activities', '4.A.1.a.2', 'Identifying Objects, Actions, and Events', 'IM', 'Importance', -1, 4, 30, 0.1, 3.8, 4.2, 0, 0, '2026-08', 'Analyst');
     addOccupationEvidence.run(specialtyCode, 'work-activities', '4.A.1.a.3', 'Inspecting Equipment, Structures, or Material', 'IM', 'Importance', -1, 2, 30, 0.1, 1.8, 2.2, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'knowledge', '2.C.1.a', 'Computers and Electronics', 'IM', 'Importance', -1, 5, 30, 0.1, 4.8, 5.0, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'knowledge', '2.C.2.a', 'Engineering and Technology', 'IM', 'Importance', -1, 4, 30, 0.1, 3.8, 4.2, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'knowledge', '2.A.1.a', 'Mathematics', 'IM', 'Importance', -1, 2, 30, 0.1, 1.8, 2.2, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'work-context', '4.C.1.a.1', 'Face-to-Face Discussions', 'IM', 'Importance', -1, 5, 30, 0.1, 4.8, 5.0, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'work-context', '4.C.1.a.2', 'Work With Work Group or Team', 'IM', 'Importance', -1, 4, 30, 0.1, 3.8, 4.2, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'work-context', '4.C.1.a.3', 'Time Pressure', 'IM', 'Importance', -1, 2, 30, 0.1, 1.8, 2.2, 0, 0, '2026-08', 'Analyst');
+    addEducationCategory.run('2.D.1', 'RL', 6, 'Bachelor degree');
+    addOccupationEvidence.run(specialtyCode, 'education', '2.D.1', 'Required Level of Education', 'RL', 'Required Level of Education', 6, 62, 30, 0.1, 61, 63, 0, 0, '2026-08', 'Analyst');
     addResumeProfile.run('{}', now);
     for (const [index, skill] of ['Troubleshooting', 'Quality Control Analysis', 'Critical Thinking', 'Python', 'Excel'].entries()) {
       addResumeSkill.run('career-skill-fixture-' + index, index, skill, skill, 'a'.repeat(64), now);
