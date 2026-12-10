@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CAREER_RATING_LABELS } from '#lib/career-assessment.js';
   import {
     CAREER_EXPLORATION_OPTIONS,
     type CareerExplorationProfile,
