@@ -1093,10 +1093,29 @@ interface RelatedCareer {
   growthPercent: number | null;
 }
 
+export interface CareerEvidenceItem {
+  id: string;
+  name: string;
+  scaleId: string;
+  scaleName: string;
+  category: number;
+  dataValue: number;
+  sampleSize: number | null;
+  standardError: number | null;
+  lowerCiBound: number | null;
+  upperCiBound: number | null;
+}
+
+export interface CareerEvidenceGroup {
+  domain: 'abilities' | 'knowledge' | 'essential-skills' | 'education' | 'work-activities' | 'work-context';
+  items: CareerEvidenceItem[];
+}
+
 export interface CareerDetail extends CareerMatch {
   jobZone: number | null;
   description: string;
   tasks: Array<{ text: string; type: string }>;
+  occupationEvidence: CareerEvidenceGroup[];
   relatedCareers: RelatedCareer[];
   assessmentMatch: (Pick<CareerMatch, 'matchScore' | 'interestScore' | 'interestCorrelation' | 'jobZone' | 'educationFit' | 'workValueFit' | 'highlights'> & { interestFit: CareerInterestFit | null }) | null;
   marketReferencePeriod: string | null;
@@ -1125,6 +1144,29 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
     ORDER BY CASE WHEN lower(task_type)='core' THEN 0 ELSE 1 END,task_id
     LIMIT 8
   `).all(profile.code) as Array<{ text: string; type: string }>;
+  const evidenceRows = client.prepare(
+    "SELECT domain,element_id AS id,element_name AS name,scale_id AS scaleId,scale_name AS scaleName,category,data_value AS dataValue,sample_size AS sampleSize,standard_error AS standardError,lower_ci_bound AS lowerCiBound,upper_ci_bound AS upperCiBound FROM onet_occupation_evidence WHERE occupation_code=? AND domain IN ('abilities','knowledge','essential-skills','education','work-activities','work-context') AND recommend_suppress=0 AND not_relevant=0 ORDER BY domain,CASE scale_id WHEN 'IM' THEN 0 ELSE 1 END,data_value DESC,element_id"
+  ).all(profile.code) as Array<CareerEvidenceItem & { domain: CareerEvidenceGroup['domain'] }>;
+  const evidenceByDomain = new Map<CareerEvidenceGroup['domain'], CareerEvidenceItem[]>();
+  for (const row of evidenceRows) {
+    const items = evidenceByDomain.get(row.domain) ?? [];
+    if (items.length < 8) {
+      items.push({
+        id: row.id,
+        name: row.name,
+        scaleId: row.scaleId,
+        scaleName: row.scaleName,
+        category: Number(row.category),
+        dataValue: Number(row.dataValue),
+        sampleSize: row.sampleSize === null ? null : Number(row.sampleSize),
+        standardError: row.standardError === null ? null : Number(row.standardError),
+        lowerCiBound: row.lowerCiBound === null ? null : Number(row.lowerCiBound),
+        upperCiBound: row.upperCiBound === null ? null : Number(row.upperCiBound)
+      });
+      evidenceByDomain.set(row.domain, items);
+    }
+  }
+  const occupationEvidence = [...evidenceByDomain.entries()].map(([domain, items]) => ({ domain, items }));
   const snapshot = readMarketSnapshot();
   const occupationMarket = marketBySoc(snapshot).get(soc);
   const assessment = getLatestCareerAssessment();
@@ -1164,6 +1206,7 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
     jobZone: profile.jobZone,
     description: profile.description,
     tasks,
+    occupationEvidence,
     relatedCareers,
     assessmentMatch: assessmentMatch ? { matchScore: assessmentMatch.matchScore, interestScore: assessmentMatch.interestScore, interestCorrelation: assessmentMatch.interestCorrelation ?? null, interestFit: assessmentMatch.interestFit ?? null, jobZone: profile.jobZone, educationFit: assessmentMatch.educationFit, workValueFit: assessmentMatch.workValueFit, highlights: assessmentMatch.highlights } : null,
     marketReferencePeriod: snapshot?.employmentReferencePeriod ?? null,
