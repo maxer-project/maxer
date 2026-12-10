@@ -100,7 +100,7 @@
         minimumAnnualPay = draft.minimumAnnualPay;
         rankingWeights = { ...draft.rankingWeights };
         explorationProfile = draft.explorationProfile
-          ? { ...DEFAULT_CAREER_EXPLORATION_PROFILE, ...draft.explorationProfile, activityRatings: draft.explorationProfile.activityRatings ?? {} }
+          ? { ...DEFAULT_CAREER_EXPLORATION_PROFILE, ...draft.explorationProfile, activityRatings: draft.explorationProfile.activityRatings }
           : { ...DEFAULT_CAREER_EXPLORATION_PROFILE, workModes: [], priorities: [], dealbreakers: [], activityRatings: {} };
         assessmentDraftActive = true;
         historyNotice = 'An unfinished assessment was restored from this browser tab.';
@@ -229,7 +229,7 @@
       minimumAnnualPay = source.answers.minimumAnnualPay;
       rankingWeights = normalizeCareerRankingWeights(source.answers.rankingWeights, source.answers.priority ?? 'interest');
       explorationProfile = source.answers.explorationProfile
-        ? { ...DEFAULT_CAREER_EXPLORATION_PROFILE, ...source.answers.explorationProfile, activityRatings: source.answers.explorationProfile.activityRatings ?? {} }
+        ? { ...DEFAULT_CAREER_EXPLORATION_PROFILE, ...source.answers.explorationProfile, activityRatings: source.answers.explorationProfile.activityRatings }
         : { ...DEFAULT_CAREER_EXPLORATION_PROFILE, workModes: [], priorities: [], dealbreakers: [], activityRatings: {} };
     } else {
       educationLevel = 'high-school';
@@ -399,7 +399,7 @@
       trainingCommitment,
       minimumAnnualPay: Math.max(0, Math.min(400000, Math.round(Number(minimumAnnualPay) || 0))),
       rankingWeights: { ...rankingWeights },
-      explorationProfile: { ...explorationProfile, workModes: [...explorationProfile.workModes], priorities: [...explorationProfile.priorities], dealbreakers: [...explorationProfile.dealbreakers], activityRatings: { ...(explorationProfile.activityRatings ?? {}) }, knowledgeRatings: { ...(explorationProfile.knowledgeRatings ?? {}) }, contextRatings: { ...(explorationProfile.contextRatings ?? {}) } }
+      explorationProfile: { ...explorationProfile, workModes: [...explorationProfile.workModes], priorities: [...explorationProfile.priorities], dealbreakers: [...explorationProfile.dealbreakers], activityRatings: { ...explorationProfile.activityRatings }, knowledgeRatings: { ...explorationProfile.knowledgeRatings }, contextRatings: { ...explorationProfile.contextRatings } }
     };
     saving = true;
     errorMessage = '';
