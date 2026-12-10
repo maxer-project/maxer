@@ -2,10 +2,12 @@
   import {
     CAREER_EXPLORATION_OPTIONS,
     type CareerExplorationProfile,
+    type CareerActivityOption,
     type CareerWorkMode
   } from '#lib/career-exploration.js';
 
   export let value: CareerExplorationProfile;
+  export let activityOptions: CareerActivityOption[] = [];
 
   type SingleField = 'stage' | 'environment' | 'collaboration' | 'pace' | 'investment' | 'timeline';
 
@@ -25,6 +27,16 @@
       ? [...value.priorities, option].slice(0, 3)
       : value.priorities.filter((item) => item !== option);
     value = { ...value, priorities: next };
+  }
+
+  function setActivityRating(id: string, rating: number) {
+    value = { ...value, activityRatings: { ...(value.activityRatings ?? {}), [id]: rating } };
+  }
+
+  function clearActivityRating(id: string) {
+    const activityRatings = { ...(value.activityRatings ?? {}) };
+    delete activityRatings[id];
+    value = { ...value, activityRatings };
   }
 
   function toggleDealbreaker(option: CareerExplorationProfile['dealbreakers'][number], checked: boolean) {
@@ -99,6 +111,38 @@
       {/each}
     </div>
   </fieldset>
+  <details class="career-exploration-activities">
+    <summary>Rate detailed work activities{#if activityOptions.length} ({activityOptions.length}){/if}</summary>
+    <p>These are real O*NET work activities, separate from the official 60-question interest instrument. Rate activities you would enjoy doing regularly. Rate unfamiliar activities as Unsure, not as disliked. At least three matching ratings are needed before Maxer can compare this signal with an occupation.</p>
+    {#if activityOptions.length}
+      <div class="career-activity-rating-list">
+        {#each activityOptions as option (option.id)}
+          <fieldset class="career-activity-rating">
+            <legend>{option.label}</legend>
+            <div class="career-activity-rating-options">
+              {#each CAREER_RATING_LABELS as label, index (index)}
+                <label>
+                  <input
+                    type="radio"
+                    name={'career-activity-' + option.id}
+                    value={index + 1}
+                    checked={(value.activityRatings?.[option.id] ?? 0) === index + 1}
+                    onchange={() => setActivityRating(option.id, index + 1)}
+                  />
+                  <span>{label}</span>
+                </label>
+              {/each}
+            </div>
+            {#if value.activityRatings?.[option.id] !== undefined}
+              <button class="career-activity-clear" type="button" onclick={() => clearActivityRating(option.id)}>Clear rating</button>
+            {/if}
+          </fieldset>
+        {/each}
+      </div>
+    {:else}
+      <p>Detailed O*NET work activity data is not available yet. You can still complete the core assessment; Maxer will not infer a preference score from missing data.</p>
+    {/if}
+  </details>
   <fieldset class="career-exploration-choice-group">
     <legend>What would you strongly prefer to avoid?</legend>
     <p>Choose up to four. Leave blank if you are still open to different kinds of work.</p>
@@ -128,5 +172,17 @@
   .career-exploration-check-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem .8rem; }
   .career-exploration-check-list label { display: flex; align-items: flex-start; gap: .55rem; min-height: 44px; font-size: .85rem; line-height: 1.4; cursor: pointer; }
   .career-exploration-choice input:focus-visible, .career-exploration-check-list input:focus-visible, .career-exploration-field select:focus-visible { outline: 2px solid var(--mx-accent-strong); outline-offset: 2px; }
-  @media (max-width: 760px) { .career-exploration-select-grid, .career-exploration-choice-grid, .career-exploration-check-list { grid-template-columns: 1fr; } }
+  .career-exploration-activities { display: grid; gap: .8rem; border-top: 1px solid var(--mx-border); padding-top: 1rem; }
+  .career-exploration-activities > summary { cursor: pointer; font-weight: 700; }
+  .career-exploration-activities > p { margin: 0; color: var(--mx-muted); font-size: .85rem; line-height: 1.5; }
+  .career-activity-rating-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
+  .career-activity-rating { display: grid; gap: .5rem; min-width: 0; border: 1px solid var(--mx-border); border-radius: .65rem; padding: .75rem; }
+  .career-activity-rating legend { font-weight: 650; font-size: .86rem; }
+  .career-activity-rating-options { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .3rem; }
+  .career-activity-rating-options label { display: grid; justify-items: center; gap: .25rem; min-width: 0; text-align: center; color: var(--mx-muted); font-size: .72rem; line-height: 1.25; }
+  .career-activity-rating-options input { width: 1.1rem; height: 1.1rem; accent-color: var(--mx-accent-strong); }
+  .career-activity-rating-options input:focus-visible { outline: 2px solid var(--mx-accent-strong); outline-offset: 2px; }
+  .career-activity-clear { justify-self: start; min-height: 36px; border: 0; background: transparent; color: var(--mx-muted); text-decoration: underline; cursor: pointer; }
+
+  @media (max-width: 760px) { .career-exploration-select-grid, .career-exploration-choice-grid, .career-exploration-check-list, .career-activity-rating-list { grid-template-columns: 1fr; } }
 </style>
