@@ -4,7 +4,6 @@
   export let profile: CareerExplorationProfile | undefined;
   export let activityOptions: CareerActivityOption[] = [];
   export let knowledgeOptions: CareerActivityOption[] = [];
-  export let contextOptions: CareerActivityOption[] = [];
 
   const dealbreakerQuestions: Record<CareerExplorationProfile['dealbreakers'][number], string> = {
     'night-shifts': 'Confirm typical shift patterns, on-call expectations, and schedule changes.',
@@ -52,7 +51,6 @@
       <div><dt>Preparation timeline</dt><dd>{label(CAREER_EXPLORATION_OPTIONS.timeline, profile.timeline)}</dd></div>
       <div><dt>Detailed activity ratings</dt><dd>{Object.keys(profile.activityRatings).length} of {activityOptions.length || 41} activities rated</dd></div>
       <div><dt>Knowledge areas rated</dt><dd>{Object.keys(profile.knowledgeRatings).length} of {knowledgeOptions.length || 33} areas rated</dd></div>
-      <div><dt>Working conditions rated</dt><dd>{Object.keys(profile.contextRatings).length} of {contextOptions.length || 57} conditions rated</dd></div>
       <div><dt>Prefer to avoid</dt><dd>{profile.dealbreakers.length ? profile.dealbreakers.map((item) => label(CAREER_EXPLORATION_OPTIONS.dealbreakers, item)).join(' · ') : 'No dealbreakers specified'}</dd></div>
     </dl>
     {#if Object.keys(profile.activityRatings).length}
@@ -69,14 +67,6 @@
         ratings={profile.knowledgeRatings}
         options={knowledgeOptions}
         description="Knowledge similarity compares preferences with O*NET occupational importance ratings. It does not represent existing knowledge, qualifications, or ability."
-      />
-    {/if}
-    {#if Object.keys(profile.contextRatings).length}
-      <CareerPreferenceSummary
-        title="Working conditions you prefer"
-        ratings={profile.contextRatings}
-        options={contextOptions}
-        description="Context alignment compares selected preferences with O*NET occupation-level importance ratings. It does not confirm the conditions at a specific workplace."
       />
     {/if}
     <div class="career-investment-guidance">
