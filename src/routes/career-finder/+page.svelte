@@ -877,6 +877,7 @@
       {#each data.catalog.careers as career (career.onetCode)}
         <article class="career-catalog-card">
           <div class="career-catalog-card-top"><Badge>{career.category}</Badge><span class="career-soc">{career.soc}</span></div>
+          <p class="career-profile-coverage">{career.profileCoverage === 'detailed' ? 'Detailed O*NET occupation data' : 'Taxonomy entry only · individual ratings unavailable'}</p>
           <a class="career-catalog-title" href={'/career-finder/' + career.onetCode}>{career.title}</a>
           <p>{career.description || 'Explore the occupation guide for typical duties and entry paths.'}</p>
           {#if career.sampleTask}<p class="career-sample-task"><strong>Example work:</strong> {career.sampleTask}</p>{/if}
