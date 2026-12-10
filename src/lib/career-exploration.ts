@@ -218,7 +218,7 @@ export function findCareerWorkStyleEvidence(
     return task ? [{ mode, task: task.text }] : [];
   }).slice(0, 3);
 }
-\nexport function calculateWorkActivitySimilarity(
+export function calculateWorkActivitySimilarity(
   preferences: Record<string, number> | undefined,
   occupationActivities: Readonly<Record<string, number>>
 ): number | null {
