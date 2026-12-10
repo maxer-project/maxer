@@ -31,3 +31,23 @@ _Avoid_: career commitment
 **Training investment**:
 The time, tuition, fees, lost earnings, and other costs required to enter or advance in an occupation. National wage estimates and typical entry requirements provide comparison context, not a guarantee that the investment will pay off.
 _Avoid_: guaranteed return
+
+**Activity preference**:
+A person's stated enjoyment of a work activity. It is compared with O*NET importance ratings for that activity in an occupation; the comparison does not measure aptitude or prove job satisfaction.
+_Avoid_: activity aptitude score
+
+**Knowledge preference**:
+A person's interest in learning and applying a subject area. It is compared with O*NET knowledge-importance ratings and does not describe the person's current knowledge or qualification.
+_Avoid_: knowledge assessment, expertise score
+
+**Work-context preference**:
+A person's stated preference for a working condition, such as interaction, time pressure, or exposure to a work environment. It is compared with O*NET occupation-level importance ratings and does not guarantee an employer-specific condition.
+_Avoid_: workplace guarantee
+
+**Occupation evidence**:
+Published occupation-level information about abilities, knowledge, skills, education, tasks, activities, or work context. It describes rated job requirements and patterns, not a measure of an individual's capability.
+_Avoid_: personal aptitude result
+
+**Taxonomy-only occupation**:
+An official occupational classification for which a complete individual interest profile is not available in Maxer's imported data. It can be searched and read, but it must not receive an invented personalized fit score.
+_Avoid_: unscored recommendation
