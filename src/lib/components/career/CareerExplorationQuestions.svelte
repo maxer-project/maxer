@@ -10,6 +10,7 @@
   export let value: CareerExplorationProfile;
   export let activityOptions: CareerActivityOption[] = [];
   export let knowledgeOptions: CareerActivityOption[] = [];
+  export let contextOptions: CareerActivityOption[] = [];
 
   type SingleField = 'stage' | 'environment' | 'collaboration' | 'pace' | 'investment' | 'timeline';
 
@@ -37,6 +38,16 @@
 
   function setKnowledgeRating(id: string, rating: number) {
     value = { ...value, knowledgeRatings: { ...(value.knowledgeRatings ?? {}), [id]: rating } };
+  }
+
+  function setContextRating(id: string, rating: number) {
+    value = { ...value, contextRatings: { ...(value.contextRatings ?? {}), [id]: rating } };
+  }
+
+  function clearContextRating(id: string) {
+    const contextRatings = { ...(value.contextRatings ?? {}) };
+    delete contextRatings[id];
+    value = { ...value, contextRatings };
   }
 
   function clearKnowledgeRating(id: string) {
@@ -185,6 +196,38 @@
       </div>
     {:else}
       <p>Detailed O*NET knowledge data is not available yet. Maxer will not infer a knowledge preference score without occupation evidence.</p>
+    {/if}
+  </details>
+  <details class="career-exploration-activities">
+    <summary>Rate working conditions that matter to you{#if contextOptions.length} ({contextOptions.length}){/if}</summary>
+    <p>These are O*NET working-condition descriptors, such as contact with others, time pressure, and exposure to conditions at work. Rate how much each condition would suit you. They describe occupation-level patterns, not the policy or environment of a particular employer.</p>
+    {#if contextOptions.length}
+      <div class="career-activity-rating-list">
+        {#each contextOptions as option (option.id)}
+          <fieldset class="career-activity-rating">
+            <legend>{option.label}</legend>
+            <div class="career-activity-rating-options">
+              {#each CAREER_RATING_LABELS as label, index (index)}
+                <label>
+                  <input
+                    type="radio"
+                    name={'career-context-' + option.id}
+                    value={index + 1}
+                    checked={(value.contextRatings?.[option.id] ?? 0) === index + 1}
+                    onchange={() => setContextRating(option.id, index + 1)}
+                  />
+                  <span>{label}</span>
+                </label>
+              {/each}
+            </div>
+            {#if value.contextRatings?.[option.id] !== undefined}
+              <button class="career-activity-clear" type="button" onclick={() => clearContextRating(option.id)}>Clear rating</button>
+            {/if}
+          </fieldset>
+        {/each}
+      </div>
+    {:else}
+      <p>O*NET working-condition ratings are not available yet. Maxer will not infer a work-environment match from missing data.</p>
     {/if}
   </details>
   <fieldset class="career-exploration-choice-group">
