@@ -827,7 +827,17 @@ export interface CareerCatalogFilters {
   page: number;
   pageSize: number;
 }
-interface CareerCatalogItem extends CareerMatch {
+interface CareerCatalogItem {
+  soc: string;
+  onetCode: string;
+  title: string;
+  medianAnnualWage: number | null;
+  annualMeanWage: number | null;
+  growthPercent: number | null;
+  annualOpenings: number | null;
+  typicalEducation: string | null;
+  relatedWorkExperience: string | null;
+  typicalOnTheJobTraining: string | null;
   description: string;
   category: string;
   sampleTask: string | null;
@@ -901,15 +911,8 @@ export function searchCareerCatalog(filters: CareerCatalogFilters): CareerCatalo
       soc,
       onetCode: code,
       title: occupation.title,
-      matchScore: 0,
-      interestScore: 0,
-      interestCorrelation: null,
-      interestFit: null,
-      jobZone: profile?.jobZone ?? null,
-      educationFit: 0,
       medianAnnualWage: occupationMarket?.medianAnnualWage ?? null,
       annualMeanWage: occupationMarket?.annualMeanWage ?? null,
-      workValueFit: null,
       growthPercent: occupationMarket?.growthPercent ?? null,
       annualOpenings: occupationMarket?.annualOpenings ?? null,
       typicalEducation: occupationMarket?.typicalEducation ?? null,
@@ -918,7 +921,6 @@ export function searchCareerCatalog(filters: CareerCatalogFilters): CareerCatalo
       description: occupation.description,
       category: careerCategory(soc),
       sampleTask,
-      highlights: [],
       profileCoverage: profile ? 'detailed' : 'taxonomy-only'
     });
   }
@@ -1087,6 +1089,8 @@ interface CareerEvidenceItem {
 
 interface CareerEvidenceGroup {
   domain: 'abilities' | 'knowledge' | 'essential-skills' | 'education' | 'work-activities' | 'work-context';
+  scaleId: string;
+  scaleName: string;
   items: CareerEvidenceItem[];
 }
 
@@ -1124,13 +1128,19 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
     LIMIT 8
   `).all(profile.code) as Array<{ text: string; type: string }>;
   const evidenceRows = client.prepare(
-    "SELECT e.domain,e.element_id AS id,e.element_name AS name,e.scale_id AS scaleId,e.scale_name AS scaleName,e.category,c.category_description AS categoryDescription,e.data_value AS dataValue,e.sample_size AS sampleSize,e.standard_error AS standardError,e.lower_ci_bound AS lowerCiBound,e.upper_ci_bound AS upperCiBound FROM onet_occupation_evidence e LEFT JOIN onet_education_categories c ON c.element_id=e.element_id AND c.scale_id=e.scale_id AND c.category=e.category WHERE e.occupation_code=? AND e.domain IN ('abilities','knowledge','essential-skills','education','work-activities','work-context') AND e.recommend_suppress=0 AND e.not_relevant=0 ORDER BY e.domain,CASE e.scale_id WHEN 'IM' THEN 0 ELSE 1 END,e.data_value DESC,e.element_id"
+    "SELECT e.domain,e.element_id AS id,e.element_name AS name,e.scale_id AS scaleId,e.scale_name AS scaleName,e.category,COALESCE(education_category.category_description,context_category.category_description) AS categoryDescription,e.data_value AS dataValue,e.sample_size AS sampleSize,e.standard_error AS standardError,e.lower_ci_bound AS lowerCiBound,e.upper_ci_bound AS upperCiBound FROM onet_occupation_evidence e LEFT JOIN onet_education_categories education_category ON e.domain='education' AND education_category.element_id=e.element_id AND education_category.scale_id=e.scale_id AND education_category.category=e.category LEFT JOIN onet_work_context_categories context_category ON e.domain='work-context' AND context_category.element_id=e.element_id AND context_category.scale_id=e.scale_id AND context_category.category=e.category WHERE e.occupation_code=? AND e.domain IN ('abilities','knowledge','essential-skills','education','work-activities','work-context') AND e.recommend_suppress=0 AND e.not_relevant=0 ORDER BY e.domain,e.scale_id,e.data_value DESC,e.element_id"
   ).all(profile.code) as Array<CareerEvidenceItem & { domain: CareerEvidenceGroup['domain'] }>;
-  const evidenceByDomain = new Map<CareerEvidenceGroup['domain'], CareerEvidenceItem[]>();
+  const evidenceByScale = new Map<string, CareerEvidenceGroup>();
   for (const row of evidenceRows) {
-    const items = evidenceByDomain.get(row.domain) ?? [];
-    if (items.length < 8) {
-      items.push({
+    const key = row.domain + ':' + row.scaleId;
+    const group = evidenceByScale.get(key) ?? {
+      domain: row.domain,
+      scaleId: row.scaleId,
+      scaleName: row.scaleName,
+      items: []
+    };
+    if (group.items.length < 8) {
+      group.items.push({
         id: row.id,
         name: row.name,
         scaleId: row.scaleId,
@@ -1143,14 +1153,16 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
         lowerCiBound: row.lowerCiBound === null ? null : Number(row.lowerCiBound),
         upperCiBound: row.upperCiBound === null ? null : Number(row.upperCiBound)
       });
-      evidenceByDomain.set(row.domain, items);
     }
+    evidenceByScale.set(key, group);
   }
-  const occupationEvidence = [...evidenceByDomain.entries()].map(([domain, items]) => ({ domain, items }));
+  const occupationEvidence = [...evidenceByScale.values()];
   const snapshot = readMarketSnapshot();
   const occupationMarket = marketBySoc(snapshot).get(soc);
   const assessment = getLatestCareerAssessment();
-  const assessmentMatch = assessment?.matches.find((item) => item.onetCode === profile.code) ?? assessment?.matches.find((item) => item.soc === soc && !item.onetCode);
+  const assessmentMatch = profileCoverage === 'detailed'
+    ? assessment?.matches.find((item) => item.onetCode === profile.code) ?? assessment?.matches.find((item) => item.soc === soc && !item.onetCode)
+    : undefined;
   const relatedRows = client.prepare(`
     SELECT related_code AS code,related_title AS title,relatedness_tier AS tier,position
     FROM onet_related_occupations WHERE occupation_code=?

@@ -93,7 +93,7 @@ describe('Find My Career assessment', () => {
     });
     expect(validateCareerAssessmentAnswers({ ...answers, rankingWeights: { ...weights, resumeSkills: 0 } })).toBe(true);
     expect(defaultCareerRankingWeights()).toEqual(DEFAULT_CAREER_RANKING_WEIGHTS);
-    expect(CAREER_RANKING_FACTORS).toHaveLength(11);
+    expect(CAREER_RANKING_FACTORS).toHaveLength(10);
   });
 
   it('weights archived workplace-value similarity by the values the user considers important', () => {

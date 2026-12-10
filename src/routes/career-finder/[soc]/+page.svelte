@@ -392,7 +392,7 @@
         <h2>Detailed occupation evidence</h2>
         <p class="fine-print">These are occupation-level O*NET ratings. Importance values describe the occupation in general; they do not prove that a particular worker has the ability or that a specific employer has the same conditions. Confidence intervals and sample sizes are shown when O*NET provides them.</p>
         <div class="career-evidence-grid">
-          {#each data.career.occupationEvidence as group (group.domain)}
+          {#each data.career.occupationEvidence as group (group.domain + '-' + group.scaleId)}
             <section class="career-evidence-group">
               <h3>{{
                 abilities: 'Abilities used',
@@ -401,12 +401,12 @@
                 education: 'Education evidence',
                 'work-activities': 'Important work activities',
                 'work-context': 'Working conditions'
-              }[group.domain]}</h3>
+              }[group.domain]} · {group.scaleName}</h3>
               <ul>
                 {#each group.items as item (item.id + '-' + item.scaleId + '-' + item.category)}
                   <li>
                     <span>{item.name}{#if item.categoryDescription} · {item.categoryDescription}{:else if item.category >= 0} · Category {item.category}{/if}</span>
-                    <strong>{item.dataValue.toFixed(1)} <small>{item.scaleName}</small></strong>
+                    <strong>{item.dataValue.toFixed(1)}{item.category >= 0 ? '%' : ''}</strong>
                     {#if item.lowerCiBound !== null && item.upperCiBound !== null}
                       <small class="career-evidence-confidence">Range {item.lowerCiBound.toFixed(1)}–{item.upperCiBound.toFixed(1)}{#if item.sampleSize !== null} · n={item.sampleSize}{/if}</small>
                     {:else if item.sampleSize !== null}

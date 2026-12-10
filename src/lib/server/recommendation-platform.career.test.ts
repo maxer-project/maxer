@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { parseOnetCareerInterestRows, parseOnetOccupationEvidenceRows, parseOnetEducationCategoryRows, parseOnetJobZoneRows, parseOnetSoftwareSkillRows, parseOnetTaskRows, parseOnetTransferableSkillRows, parseOnetWorkValueRows } from './recommendation-platform.js';
+import { parseOnetCareerInterestRows, parseOnetOccupationEvidenceRows, parseOnetEducationCategoryRows, parseOnetWorkContextCategoryRows, parseOnetJobZoneRows, parseOnetSoftwareSkillRows, parseOnetTaskRows, parseOnetTransferableSkillRows, parseOnetWorkValueRows } from './recommendation-platform.js';
 
 describe('O*NET career discovery data', () => {
+  it('imports item-specific Work Context category descriptions from O*NET 31.0', () => {
+    const csv = [
+      'Element ID,Element Name,Scale ID,Scale Name,Category,Category Description',
+      '4.C.1.a.1,Face-to-Face Discussions,CXP,Context (Categories 1-5),1,No contact with others',
+      '4.C.1.a.1,Face-to-Face Discussions,CXP,Context (Categories 1-5),5,Constant contact with others',
+      '4.C.1.a.2,Work With or Contribute to a Work Group or Team,CTP,Context Category (Categories 1-3),2,Occasionally important'
+    ].join('\n');
+    expect(parseOnetWorkContextCategoryRows(csv)).toEqual([
+      { elementId: '4.C.1.a.1', scaleId: 'CXP', category: 1, description: 'No contact with others' },
+      { elementId: '4.C.1.a.1', scaleId: 'CXP', category: 5, description: 'Constant contact with others' },
+      { elementId: '4.C.1.a.2', scaleId: 'CTP', category: 2, description: 'Occasionally important' }
+    ]);
+  });
+
   it('imports readable Required Level of Education categories from O*NET 31.0', () => {
     const csv = [
       'Element ID,Element Name,Scale ID,Scale Name,Category,Category Description',

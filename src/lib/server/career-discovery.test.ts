@@ -88,6 +88,7 @@ beforeAll(() => {
   const addTransferableSkill = client.prepare('INSERT INTO onet_occupation_transferable_skills(occupation_code,element_id,skill_name,importance_score,level_score) VALUES(?,?,?,?,?)');
   const addSoftwareSkill = client.prepare('INSERT INTO onet_occupation_software_skills(occupation_code,element_id,software_skill,hot_technology,in_demand) VALUES(?,?,?,?,?)');
   const addEducationCategory = client.prepare('INSERT INTO onet_education_categories(element_id,scale_id,category,category_description) VALUES(?,?,?,?)');
+  const addWorkContextCategory = client.prepare('INSERT INTO onet_work_context_categories(element_id,scale_id,category,category_description) VALUES(?,?,?,?)');
   const addOccupationEvidence = client.prepare('INSERT INTO onet_occupation_evidence(occupation_code,domain,element_id,element_name,scale_id,scale_name,category,data_value,sample_size,standard_error,lower_ci_bound,upper_ci_bound,recommend_suppress,not_relevant,date_updated,domain_source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
   const addResumeProfile = client.prepare('INSERT INTO resume_profiles(id,source_resume_id,profile_json,confirmed_at) VALUES(1,NULL,?,?)');
   const addResumeSkill = client.prepare("INSERT INTO resume_profile_entries(id,profile_id,source_resume_id,section,entry_type,group_id,sort_order,category,title,organization,start_date,end_date,value,source_text,evidence_hash,updated_at) VALUES(?,1,NULL,'skills','skill',NULL,?,NULL,NULL,NULL,NULL,NULL,?,?,?,?)");
@@ -130,7 +131,9 @@ beforeAll(() => {
     addOccupationEvidence.run(specialtyCode, 'work-context', '4.C.1.a.1', 'Face-to-Face Discussions', 'IM', 'Importance', -1, 5, 30, 0.1, 4.8, 5.0, 0, 0, '2026-08', 'Analyst');
     addOccupationEvidence.run(specialtyCode, 'work-context', '4.C.1.a.2', 'Work With Work Group or Team', 'IM', 'Importance', -1, 4, 30, 0.1, 3.8, 4.2, 0, 0, '2026-08', 'Analyst');
     addOccupationEvidence.run(specialtyCode, 'work-context', '4.C.1.a.3', 'Time Pressure', 'IM', 'Importance', -1, 2, 30, 0.1, 1.8, 2.2, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'work-context', '4.C.1.a.1', 'Face-to-Face Discussions', 'CXP', 'Context (Categories 1-5)', 5, 65, 30, 0.1, 61, 69, 0, 0, '2026-08', 'Analyst');
     addEducationCategory.run('2.D.1', 'RL', 6, 'Bachelor degree');
+    addWorkContextCategory.run('4.C.1.a.1', 'CXP', 5, 'Constant contact with others');
     addOccupationEvidence.run(specialtyCode, 'education', '2.D.1', 'Required Level of Education', 'RL', 'Required Level of Education', 6, 62, 30, 0.1, 61, 63, 0, 0, '2026-08', 'Analyst');
     addResumeProfile.run('{}', now);
     for (const [index, skill] of ['Troubleshooting', 'Quality Control Analysis', 'Critical Thinking', 'Python', 'Excel'].entries()) {
@@ -384,6 +387,21 @@ describe('Find My Career data and API', () => {
         ])
       })
     ]));
+    expect(detail?.occupationEvidence).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        domain: 'work-context',
+        scaleId: 'CXP',
+        scaleName: 'Context (Categories 1-5)',
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            id: '4.C.1.a.1',
+            category: 5,
+            categoryDescription: 'Constant contact with others',
+            dataValue: 65
+          })
+        ])
+      })
+    ]));
     expect(detail?.occupationEvidence.some((group) => group.domain === 'abilities')).toBe(false);
   });
 
@@ -467,10 +485,11 @@ describe('Find My Career data and API', () => {
     expect(summary.careers[0]).toMatchObject({
       onetCode: '99-9999.00',
       profileCoverage: 'taxonomy-only',
-      matchScore: 0,
       medianAnnualWage: null,
       jobZone: null
     });
+    expect(summary.careers[0]).not.toHaveProperty('matchScore');
+
     expect(getCareerDetail('99-9999.00')).toMatchObject({
       onetCode: '99-9999.00',
       profileCoverage: 'taxonomy-only',
