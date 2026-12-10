@@ -307,14 +307,14 @@ export function parseOnetOccupationEvidenceRows(
   });
 }
 
-export interface OnetEducationCategoryRow {
+interface OnetEducationCategoryRow {
   elementId: string;
   scaleId: string;
   category: number;
   description: string;
 }
 
-export function parseOnetEducationCategoryRows(csv: string): OnetEducationCategoryRow[] {
+function parseOnetEducationCategoryRows(csv: string): OnetEducationCategoryRow[] {
   return records(csv).flatMap((row) => {
     const elementId = getField(row, ['element id']);
     const scaleId = getField(row, ['scale id']).toUpperCase();
