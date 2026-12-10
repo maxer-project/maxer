@@ -387,6 +387,40 @@
     </Card>
   </section>
 
+    {#if data.career.occupationEvidence.length}
+      <Card padding="lg">
+        <h2>Detailed occupation evidence</h2>
+        <p class="fine-print">These are occupation-level O*NET ratings. Importance values describe the occupation in general; they do not prove that a particular worker has the ability or that a specific employer has the same conditions. Confidence intervals and sample sizes are shown when O*NET provides them.</p>
+        <div class="career-evidence-grid">
+          {#each data.career.occupationEvidence as group (group.domain)}
+            <section class="career-evidence-group">
+              <h3>{{
+                abilities: 'Abilities used',
+                knowledge: 'Knowledge that matters',
+                'essential-skills': 'Essential skills',
+                education: 'Education evidence',
+                'work-activities': 'Important work activities',
+                'work-context': 'Working conditions'
+              }[group.domain]}</h3>
+              <ul>
+                {#each group.items as item (item.id + '-' + item.scaleId + '-' + item.category)}
+                  <li>
+                    <span>{item.name}{#if item.category >= 0} · Category {item.category}{/if}</span>
+                    <strong>{item.dataValue.toFixed(1)} <small>{item.scaleName}</small></strong>
+                    {#if item.lowerCiBound !== null && item.upperCiBound !== null}
+                      <small class="career-evidence-confidence">Range {item.lowerCiBound.toFixed(1)}–{item.upperCiBound.toFixed(1)}{#if item.sampleSize !== null} · n={item.sampleSize}{/if}</small>
+                    {:else if item.sampleSize !== null}
+                      <small class="career-evidence-confidence">n={item.sampleSize}</small>
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            </section>
+          {/each}
+        </div>
+      </Card>
+    {/if}
+
   {#if data.career.assessmentMatch}
     <Card padding="lg">
       <h2>Your career-planning signals</h2>
@@ -784,6 +818,16 @@
   .career-metric-number { display: block; margin: .45rem 0 .25rem; font-size: clamp(1.45rem, 2.3vw, 2rem); line-height: 1.15; font-variant-numeric: tabular-nums; }
   .career-fit-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
   .career-highlight-list, .career-task-list { display: grid; gap: .55rem; padding-left: 1.2rem; }
+  .career-evidence-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.2rem; }
+  .career-evidence-group { min-width: 0; }
+  .career-evidence-group h3 { margin: 0 0 .55rem; font-size: .96rem; }
+  .career-evidence-group ul { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+  .career-evidence-group li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .2rem .8rem; padding: .45rem 0; border-bottom: 1px solid var(--mx-border); font-size: .85rem; }
+  .career-evidence-group li > span { min-width: 0; overflow-wrap: anywhere; }
+  .career-evidence-group li > strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .career-evidence-group li > strong small { color: var(--mx-muted); font-weight: 400; }
+  .career-evidence-confidence { grid-column: 1 / -1; color: var(--mx-muted); font-size: .74rem; }
+  @media (max-width: 760px) { .career-evidence-grid { grid-template-columns: 1fr; } }
   .career-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
   .career-description { line-height: 1.7; }
   .career-task-list { margin-bottom: 1.2rem; }
