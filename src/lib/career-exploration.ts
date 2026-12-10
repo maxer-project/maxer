@@ -1,5 +1,6 @@
 export const CAREER_EXPLORATION_OPTIONS = {
   stage: [
+    { value: 'not-sure', label: 'Not sure / prefer not to say' },
     { value: 'first-career', label: 'Choosing a first career' },
     { value: 'exploring', label: 'Exploring without a clear direction' },
     { value: 'early-career', label: 'Early in my career and reconsidering' },
@@ -96,7 +97,7 @@ export interface CareerExplorationProfile {
 }
 
 export const DEFAULT_CAREER_EXPLORATION_PROFILE: CareerExplorationProfile = {
-  stage: 'exploring',
+  stage: 'not-sure',
   workModes: [],
   environment: 'no-preference',
   collaboration: 'no-preference',
