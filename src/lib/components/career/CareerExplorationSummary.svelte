@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { CAREER_EXPLORATION_OPTIONS, type CareerExplorationProfile } from '#lib/career-exploration.js';
+  import { CAREER_EXPLORATION_OPTIONS, type CareerExplorationProfile, type CareerActivityOption } from '#lib/career-exploration.js';
+  import CareerPreferenceSummary from './CareerPreferenceSummary.svelte';
   export let profile: CareerExplorationProfile | undefined;
-  export let activityOptions: Array<{ id: string; label: string }> = [];
-  export let knowledgeOptions: Array<{ id: string; label: string }> = [];
-  export let contextOptions: Array<{ id: string; label: string }> = [];
+  export let activityOptions: CareerActivityOption[] = [];
+  export let knowledgeOptions: CareerActivityOption[] = [];
+  export let contextOptions: CareerActivityOption[] = [];
 
   const dealbreakerQuestions: Record<CareerExplorationProfile['dealbreakers'][number], string> = {
     'night-shifts': 'Confirm typical shift patterns, on-call expectations, and schedule changes.',
@@ -49,31 +50,34 @@
       <div><dt>Top outcomes</dt><dd>{profile.priorities.length ? profile.priorities.map((item) => label(CAREER_EXPLORATION_OPTIONS.priorities, item)).join(' · ') : 'Not ranked yet'}</dd></div>
       <div><dt>Training approach</dt><dd>{label(CAREER_EXPLORATION_OPTIONS.investment, profile.investment)}</dd></div>
       <div><dt>Preparation timeline</dt><dd>{label(CAREER_EXPLORATION_OPTIONS.timeline, profile.timeline)}</dd></div>
-      <div><dt>Detailed activity ratings</dt><dd>{Object.keys(profile.activityRatings ?? {}).length} of {activityOptions.length || 41} activities rated</dd></div>
-      <div><dt>Knowledge areas rated</dt><dd>{Object.keys(profile.knowledgeRatings ?? {}).length} of {knowledgeOptions.length || 33} areas rated</dd></div>
-      <div><dt>Working conditions rated</dt><dd>{Object.keys(profile.contextRatings ?? {}).length} of {contextOptions.length || 57} conditions rated</dd></div>
+      <div><dt>Detailed activity ratings</dt><dd>{Object.keys(profile.activityRatings).length} of {activityOptions.length || 41} activities rated</dd></div>
+      <div><dt>Knowledge areas rated</dt><dd>{Object.keys(profile.knowledgeRatings).length} of {knowledgeOptions.length || 33} areas rated</dd></div>
+      <div><dt>Working conditions rated</dt><dd>{Object.keys(profile.contextRatings).length} of {contextOptions.length || 57} conditions rated</dd></div>
       <div><dt>Prefer to avoid</dt><dd>{profile.dealbreakers.length ? profile.dealbreakers.map((item) => label(CAREER_EXPLORATION_OPTIONS.dealbreakers, item)).join(' · ') : 'No dealbreakers specified'}</dd></div>
     </dl>
-    {#if Object.keys(profile.activityRatings ?? {}).length}
-      <div class="career-activity-profile-summary">
-        <h4>Activities you rated</h4>
-        <ul>{#each Object.entries(profile.activityRatings ?? {}).sort((left, right) => right[1] - left[1]).slice(0, 5) as item (item[0])}<li><span>{activityOptions.find((option) => option.id === item[0])?.label ?? item[0]}</span><strong>{['', 'Strongly dislike', 'Dislike', 'Unsure', 'Like', 'Strongly like'][item[1]]}</strong></li>{/each}</ul>
-        <p>Activity similarity is calculated separately from your O*NET interest result and only when enough matching occupation ratings are available.</p>
-      </div>
+    {#if Object.keys(profile.activityRatings).length}
+      <CareerPreferenceSummary
+        title="Activities you rated"
+        ratings={profile.activityRatings}
+        options={activityOptions}
+        description="Activity similarity is calculated separately from your O*NET interest result and only when enough matching occupation ratings are available."
+      />
     {/if}
-    {#if Object.keys(profile.knowledgeRatings ?? {}).length}
-      <div class="career-activity-profile-summary">
-        <h4>Subjects and knowledge areas you prefer</h4>
-        <ul>{#each Object.entries(profile.knowledgeRatings ?? {}).sort((left, right) => right[1] - left[1]).slice(0, 5) as item (item[0])}<li><span>{knowledgeOptions.find((option) => option.id === item[0])?.label ?? item[0]}</span><strong>{['', 'Strongly dislike', 'Dislike', 'Unsure', 'Like', 'Strongly like'][item[1]]}</strong></li>{/each}</ul>
-        <p>Knowledge similarity compares preferences with O*NET occupational importance ratings. It does not represent existing knowledge, qualifications, or ability.</p>
-      </div>
+    {#if Object.keys(profile.knowledgeRatings).length}
+      <CareerPreferenceSummary
+        title="Subjects and knowledge areas you prefer"
+        ratings={profile.knowledgeRatings}
+        options={knowledgeOptions}
+        description="Knowledge similarity compares preferences with O*NET occupational importance ratings. It does not represent existing knowledge, qualifications, or ability."
+      />
     {/if}
-    {#if Object.keys(profile.contextRatings ?? {}).length}
-      <div class="career-activity-profile-summary">
-        <h4>Working conditions you prefer</h4>
-        <ul>{#each Object.entries(profile.contextRatings ?? {}).sort((left, right) => right[1] - left[1]).slice(0, 5) as item (item[0])}<li><span>{contextOptions.find((option) => option.id === item[0])?.label ?? item[0]}</span><strong>{['', 'Strongly dislike', 'Dislike', 'Unsure', 'Like', 'Strongly like'][item[1]]}</strong></li>{/each}</ul>
-        <p>Context alignment compares selected preferences with O*NET occupation-level importance ratings. It does not confirm the conditions at a specific workplace.</p>
-      </div>
+    {#if Object.keys(profile.contextRatings).length}
+      <CareerPreferenceSummary
+        title="Working conditions you prefer"
+        ratings={profile.contextRatings}
+        options={contextOptions}
+        description="Context alignment compares selected preferences with O*NET occupation-level importance ratings. It does not confirm the conditions at a specific workplace."
+      />
     {/if}
     <div class="career-investment-guidance">
       <h4>Compare the training route before paying for it</h4>
@@ -98,11 +102,6 @@
   .career-exploration-summary dl > div { display: grid; gap: .15rem; min-width: 0; }
   .career-exploration-summary dt { color: var(--mx-muted); font-size: .78rem; font-weight: 650; }
   .career-exploration-summary dd { margin: 0; font-size: .88rem; overflow-wrap: anywhere; }
-  .career-activity-profile-summary { display: grid; gap: .4rem; padding-top: .8rem; border-top: 1px solid var(--mx-border); }
-  .career-activity-profile-summary h4 { margin: 0; }
-  .career-activity-profile-summary ul { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }
-  .career-activity-profile-summary li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; font-size: .84rem; }
-  .career-activity-profile-summary li strong { color: var(--mx-muted); font-weight: 600; }
   .career-investment-guidance, .career-validation-checklist { display: grid; gap: .35rem; padding-top: .8rem; border-top: 1px solid var(--mx-border); }
   .career-validation-checklist ul { display: grid; gap: .35rem; margin: 0; padding-left: 1.1rem; color: var(--mx-muted); font-size: .84rem; line-height: 1.5; }
   @media (max-width: 760px) { .career-exploration-summary dl { grid-template-columns: 1fr; } }
