@@ -5,6 +5,9 @@
   export let activityOptions: CareerActivityOption[] = [];
   export let knowledgeOptions: CareerActivityOption[] = [];
 
+  $: activityRatings = profile?.activityRatings ?? {};
+  $: knowledgeRatings = profile?.knowledgeRatings ?? {};
+
   const dealbreakerQuestions: Record<CareerExplorationProfile['dealbreakers'][number], string> = {
     'night-shifts': 'Confirm typical shift patterns, on-call expectations, and schedule changes.',
     'physical-demand': 'Review the physical requirements and, if possible, observe or try representative tasks.',
@@ -49,22 +52,22 @@
       <div><dt>Top outcomes</dt><dd>{profile.priorities.length ? profile.priorities.map((item) => label(CAREER_EXPLORATION_OPTIONS.priorities, item)).join(' · ') : 'Not ranked yet'}</dd></div>
       <div><dt>Training approach</dt><dd>{label(CAREER_EXPLORATION_OPTIONS.investment, profile.investment)}</dd></div>
       <div><dt>Preparation timeline</dt><dd>{label(CAREER_EXPLORATION_OPTIONS.timeline, profile.timeline)}</dd></div>
-      <div><dt>Detailed activity ratings</dt><dd>{Object.keys(profile.activityRatings).length} of {activityOptions.length || 41} activities rated</dd></div>
-      <div><dt>Knowledge areas rated</dt><dd>{Object.keys(profile.knowledgeRatings).length} of {knowledgeOptions.length || 33} areas rated</dd></div>
+      <div><dt>Detailed activity ratings</dt><dd>{Object.keys(activityRatings).length} of {activityOptions.length || 41} activities rated</dd></div>
+      <div><dt>Knowledge areas rated</dt><dd>{Object.keys(knowledgeRatings).length} of {knowledgeOptions.length || 33} areas rated</dd></div>
       <div><dt>Prefer to avoid</dt><dd>{profile.dealbreakers.length ? profile.dealbreakers.map((item) => label(CAREER_EXPLORATION_OPTIONS.dealbreakers, item)).join(' · ') : 'No dealbreakers specified'}</dd></div>
     </dl>
-    {#if Object.keys(profile.activityRatings).length}
+    {#if Object.keys(activityRatings).length}
       <CareerPreferenceSummary
         title="Activities you rated"
-        ratings={profile.activityRatings}
+        ratings={activityRatings}
         options={activityOptions}
         description="Activity similarity is calculated separately from your O*NET interest result and only when enough matching occupation ratings are available."
       />
     {/if}
-    {#if Object.keys(profile.knowledgeRatings).length}
+    {#if Object.keys(knowledgeRatings).length}
       <CareerPreferenceSummary
         title="Subjects and knowledge areas you prefer"
-        ratings={profile.knowledgeRatings}
+        ratings={knowledgeRatings}
         options={knowledgeOptions}
         description="Knowledge similarity compares preferences with O*NET occupational importance ratings. It does not represent existing knowledge, qualifications, or ability."
       />
