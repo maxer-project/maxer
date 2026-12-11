@@ -267,6 +267,41 @@ describe('Find My Career data and API', () => {
   });
 
 
+  it('normalizes legacy exploration preference maps when loading saved assessments', async () => {
+    const profile = {
+      ...DEFAULT_CAREER_EXPLORATION_PROFILE,
+      workModes: ['analysis' as const],
+      activityRatings: { '4.A.1.a.1': 5 },
+      knowledgeRatings: { '2.C.1.a': 4 }
+    };
+    const response = await createCareerAssessment(requestEvent('POST', '/api/career-assessments', {
+      ...answers(),
+      explorationProfile: profile
+    }));
+    expect(response.status).toBe(200);
+    const payload = await response.json() as { assessment: { id: string } };
+    const assessmentId = payload.assessment.id;
+    const client = getDatabase().sqlite;
+
+    try {
+      const row = client.prepare('SELECT answers_json FROM career_assessments WHERE id=?').get(assessmentId) as { answers_json: string };
+      const storedAnswers = JSON.parse(row.answers_json) as { explorationProfile: Record<string, unknown> };
+      delete storedAnswers.explorationProfile.activityRatings;
+      delete storedAnswers.explorationProfile.knowledgeRatings;
+      client.prepare('UPDATE career_assessments SET answers_json=? WHERE id=?')
+        .run(JSON.stringify(storedAnswers), assessmentId);
+
+      const saved = getCareerAssessmentHistory().find((item) => item.id === assessmentId);
+      expect(saved?.answers.explorationProfile).toMatchObject({
+        workModes: ['analysis'],
+        activityRatings: {},
+        knowledgeRatings: {}
+      });
+    } finally {
+      removeSavedCareerAssessment(assessmentId);
+    }
+  });
+
   it('keeps an assessment successful when its optional progress reward fails', async () => {
     const client = getDatabase().sqlite;
     let assessmentId: string | undefined;
