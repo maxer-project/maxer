@@ -718,7 +718,7 @@ function savedAssessmentFromRow(row: CareerAssessmentRow): SavedCareerAssessment
       id: row.id,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt || row.createdAt,
-      answers: JSON.parse(row.answers) as CareerAssessmentAnswers,
+      answers: normalizeCareerAssessmentAnswers(JSON.parse(row.answers) as CareerAssessmentAnswers),
       interests: JSON.parse(row.interests) as CareerInterestProfile,
       matches: sortCareerMatches(matches)
     };
