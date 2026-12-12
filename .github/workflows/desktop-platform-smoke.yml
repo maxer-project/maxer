@@ -79,7 +79,7 @@ jobs:
             # Remove only Python.org launcher symlinks that collide with Homebrew.
             for link in /usr/local/bin/*; do
               [[ -L "$link" ]] || continue
-              target="$(readlink "$link")"
+              target="$(python -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$link")"
               case "$target" in
                 /Library/Frameworks/Python.framework/Versions/*)
                   echo "Removing conflicting Python.org launcher: $link -> $target"
