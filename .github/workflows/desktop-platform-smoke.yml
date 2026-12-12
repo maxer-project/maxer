@@ -70,13 +70,29 @@ jobs:
             exit 0
           fi
 
-          # setup-python provides the pinned interpreter from the tool cache.
-          # Unlink preinstalled Homebrew Python formulae so the newer formula
-          # pulled in by Homebrew dependencies can own the generic launchers.
+          # Keep the pinned actions/setup-python interpreter, but release
+          # conflicting Homebrew launchers before installing native libraries.
           while IFS= read -r formula; do
-            [[ -n "$formula" ]] || continue
-            brew unlink "$formula" || true
-          done < <(brew list --formula | grep -E '^python(@[0-9]+\.[0-9]+)?
+            case "$formula" in
+              python|python@*) brew unlink "$formula" || true ;;
+            esac
+          done < <(brew list --formula)
+
+          # Intel runner images also expose Python.org launchers in /usr/local/bin.
+          # Remove only symlinks into that framework; leave its files untouched.
+          for link in /usr/local/bin/*; do
+            [[ -L "$link" ]] || continue
+            target="$(readlink "$link")"
+            case "$target" in
+              /Library/Frameworks/Python.framework/Versions/*)
+                echo "Removing conflicting Python.org launcher: $link -> $target"
+                rm "$link"
+                ;;
+            esac
+          done
+
+          python --version
+
       - name: Install Windows Python with Pillow RAQM
         if: runner.os == 'Windows'
         id: msys2
