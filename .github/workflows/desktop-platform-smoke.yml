@@ -61,6 +61,156 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb libsecret-1-0 dbus-x11 libarchive-tools libfribidi0 libharfbuzz0b libraqm0
           npx playwright install --with-deps chromium
 
+      - name: Resolve Intel Homebrew Python link conflicts
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$(uname -m)" != "x86_64" ]]; then
+            exit 0
+          fi
+
+          # setup-python provides the pinned interpreter from the tool cache.
+          # Unlink preinstalled Homebrew Python formulae so the newer formula
+          # pulled in by Homebrew dependencies can own the generic launchers.
+          while IFS= read -r formula; do
+            [[ -n "$formula" ]] || continue
+            brew unlink "$formula" || true
+          done < <(brew list --formula | grep -E '^python(@[0-9]+\.[0-9]+)?
+      - name: Install Windows Python with Pillow RAQM
+        if: runner.os == 'Windows'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pip
+            mingw-w64-ucrt-x86_64-python-pillow
+            mingw-w64-ucrt-x86_64-python-fonttools
+
+      - name: Configure the MSYS2 Python font toolchain
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          $msysPath = Join-Path $env:MSYS2_LOCATION 'ucrt64\bin'
+          $python = Join-Path $msysPath 'python.exe'
+          if (-not (Test-Path $python)) { throw 'MSYS2 Python was not installed.' }
+          Add-Content -Path $env:GITHUB_PATH -Value $msysPath
+          Add-Content -Path $env:GITHUB_ENV -Value "PYTHON=$python"
+          Add-Content -Path $env:GITHUB_ENV -Value "FRIBIDI_DLL_DIR=$msysPath"
+          & $python -m pip install --disable-pip-version-check --break-system-packages --no-deps fonttools==4.63.0
+
+      - name: Install PDF font tooling
+        if: runner.os != 'Windows'
+        run: python -m pip install --disable-pip-version-check -r requirements-pdf-fonts.txt
+
+      - name: Build macOS Pillow with RAQM support
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          brew install freetype pkgconf
+          export PKG_CONFIG_PATH="$(brew --prefix libraqm)/lib/pkgconfig:$(brew --prefix harfbuzz)/lib/pkgconfig:$(brew --prefix fribidi)/lib/pkgconfig:$(brew --prefix freetype)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          pkg-config --modversion raqm
+          python -m pip install --disable-pip-version-check --force-reinstall --no-binary=Pillow Pillow==13.0.0
+
+      - name: Verify Pillow RAQM support
+        if: runner.os != 'Windows'
+        run: python -c "from PIL import features; enabled = features.check_feature('raqm'); print('Pillow RAQM support:', enabled); assert enabled"
+
+      - name: Verify Windows MSYS2 Pillow RAQM support
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & $env:PYTHON -c "from PIL import features; enabled = features.check_feature('raqm'); print('Pillow RAQM support:', enabled); assert enabled"
+          & $env:PYTHON -c "import fontTools; print('fontTools:', fontTools.__version__)"
+
+      - name: Install browser dependencies
+        if: runner.os != 'Linux'
+        run: npx playwright install chromium
+
+      - name: Prepare desktop smoke log directory
+        shell: bash
+        run: mkdir -p desktop-smoke-logs
+
+      - name: Build native desktop installers (Linux and macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run desktop:dist 2>&1 | tee desktop-smoke-logs/package.log
+
+      - name: Build native desktop installer (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          npm run desktop:dist *>&1 | Tee-Object -FilePath desktop-smoke-logs/package.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Launch packaged desktop (Linux and macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -o pipefail
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run --auto-servernum --server-args="-screen 0 1600x1200x24" npm run test:desktop:smoke 2>&1 | tee desktop-smoke-logs/smoke.log
+          else
+            npm run test:desktop:smoke 2>&1 | tee desktop-smoke-logs/smoke.log
+          fi
+
+      - name: Launch packaged desktop (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          npm run test:desktop:smoke *>&1 | Tee-Object -FilePath desktop-smoke-logs/smoke.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows x64 installer
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-windows-x64
+          path: release-desktop/*.exe
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload macOS installer
+        if: always() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.artifact }}
+          path: release-desktop/*.dmg
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload native smoke logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-smoke-logs-${{ matrix.platform }}
+          path: desktop-smoke-logs/
+          if-no-files-found: warn
+          retention-days: 7
+ || true)
+
+          # Intel runner images also place Python.org launchers in /usr/local/bin.
+          # Remove only symlinks into that framework; do not remove its files.
+          for link in /usr/local/bin/*; do
+            [[ -L "$link" ]] || continue
+            target="$(readlink "$link")"
+            case "$target" in
+              /Library/Frameworks/Python.framework/Versions/*)
+                echo "Removing conflicting Python.org launcher: $link -> $target"
+                rm "$link"
+                ;;
+            esac
+          done
+
+          python --version
+
       - name: Install macOS text-shaping libraries
         if: runner.os == 'macOS'
         run: brew install fribidi harfbuzz libraqm
