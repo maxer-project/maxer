@@ -79,22 +79,22 @@ jobs:
             # Resolve relative symlinks in one process; Homebrew formulae need
             # to own launcher names currently pointing into the Python.org framework.
             python - <<'PY'
-            import os
-            from pathlib import Path
+          import os
+          from pathlib import Path
 
-            launcher_dir = Path("/usr/local/bin")
-            python_framework = "/Library/Frameworks/Python.framework/Versions/"
-            removed = 0
-            for launcher in launcher_dir.iterdir():
-                if not launcher.is_symlink():
-                    continue
-                target = os.path.realpath(launcher)
-                if target.startswith(python_framework):
-                    print(f"Removing conflicting Python.org launcher: {launcher} -> {target}")
-                    launcher.unlink()
-                    removed += 1
-            print(f"Removed {removed} conflicting Python.org launcher symlink(s).")
-            PY
+          launcher_dir = Path("/usr/local/bin")
+          python_framework = "/Library/Frameworks/Python.framework/Versions/"
+          removed = 0
+          for launcher in launcher_dir.iterdir():
+              if not launcher.is_symlink():
+                  continue
+              target = os.path.realpath(launcher)
+              if target.startswith(python_framework):
+                  print(f"Removing conflicting Python.org launcher: {launcher} -> {target}")
+                  launcher.unlink()
+                  removed += 1
+          print(f"Removed {removed} conflicting Python.org launcher symlink(s).")
+          PY
           fi
 
           python --version
