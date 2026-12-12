@@ -309,6 +309,9 @@
   <PageHeader title={data.career.title} description="Understand what the work involves, typical entry requirements, national pay and outlook, and whether a training investment could make sense for your circumstances.">
     <svelte:fragment slot="actions"><a class="primary" href={'/?q=' + encodeURIComponent(data.career.title)}>Search current openings</a><a class="secondary" href="/career-finder">Back to career matches</a></svelte:fragment>
   </PageHeader>
+  {#if data.career.profileCoverage === 'taxonomy-only'}
+    <p class="career-taxonomy-notice">This is an O*NET taxonomy entry without a complete occupation-level interest profile. Maxer can show its classification and available general information, but does not calculate a personalized O*NET match for it. Explore the related detailed occupations before choosing a training path.</p>
+  {/if}
 
   <section class="career-detail-metrics">
     <Card padding="md">
@@ -383,6 +386,40 @@
       <a href={data.career.onetSourceUrl} target="_blank" rel="noopener noreferrer">View tasks and occupation details at O*NET</a>
     </Card>
   </section>
+
+    {#if data.career.occupationEvidence.length}
+      <Card padding="lg">
+        <h2>Detailed occupation evidence</h2>
+        <p class="fine-print">These are occupation-level O*NET ratings. Importance values describe the occupation in general; they do not prove that a particular worker has the ability or that a specific employer has the same conditions. Confidence intervals and sample sizes are shown when O*NET provides them.</p>
+        <div class="career-evidence-grid">
+          {#each data.career.occupationEvidence as group (group.domain + '-' + group.scaleId)}
+            <section class="career-evidence-group">
+              <h3>{{
+                abilities: 'Abilities used',
+                knowledge: 'Knowledge that matters',
+                'essential-skills': 'Essential skills',
+                education: 'Education evidence',
+                'work-activities': 'Important work activities',
+                'work-context': 'Working conditions'
+              }[group.domain]} · {group.scaleName}</h3>
+              <ul>
+                {#each group.items as item (item.id + '-' + item.scaleId + '-' + item.category)}
+                  <li>
+                    <span>{item.name}{#if item.categoryDescription} · {item.categoryDescription}{:else if item.category >= 0} · Category {item.category}{/if}</span>
+                    <strong>{item.dataValue.toFixed(1)}{item.category >= 0 ? '%' : ''}</strong>
+                    {#if item.lowerCiBound !== null && item.upperCiBound !== null}
+                      <small class="career-evidence-confidence">Range {item.lowerCiBound.toFixed(1)}–{item.upperCiBound.toFixed(1)}{#if item.sampleSize !== null} · n={item.sampleSize}{/if}</small>
+                    {:else if item.sampleSize !== null}
+                      <small class="career-evidence-confidence">n={item.sampleSize}</small>
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            </section>
+          {/each}
+        </div>
+      </Card>
+    {/if}
 
   {#if data.career.assessmentMatch}
     <Card padding="lg">
@@ -776,10 +813,21 @@
   .career-user-resource a { display: grid; gap: .25rem; min-width: 0; color: inherit; overflow-wrap: anywhere; }
   .career-user-resource p { margin: .25rem 0 0; color: var(--mx-muted); grid-column: 1/-1; }
   .career-user-resource button { grid-column: 3; grid-row: 1; }
+  .career-taxonomy-notice { margin: 0 0 1.25rem; padding: .9rem 1rem; border: 1px solid var(--mx-border); border-radius: .65rem; color: var(--mx-muted); line-height: 1.5; }
   .career-detail-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; }
   .career-metric-number { display: block; margin: .45rem 0 .25rem; font-size: clamp(1.45rem, 2.3vw, 2rem); line-height: 1.15; font-variant-numeric: tabular-nums; }
   .career-fit-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
   .career-highlight-list, .career-task-list { display: grid; gap: .55rem; padding-left: 1.2rem; }
+  .career-evidence-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.2rem; }
+  .career-evidence-group { min-width: 0; }
+  .career-evidence-group h3 { margin: 0 0 .55rem; font-size: .96rem; }
+  .career-evidence-group ul { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+  .career-evidence-group li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .2rem .8rem; padding: .45rem 0; border-bottom: 1px solid var(--mx-border); font-size: .85rem; }
+  .career-evidence-group li > span { min-width: 0; overflow-wrap: anywhere; }
+  .career-evidence-group li > strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .career-evidence-group li > strong small { color: var(--mx-muted); font-weight: 400; }
+  .career-evidence-confidence { grid-column: 1 / -1; color: var(--mx-muted); font-size: .74rem; }
+  @media (max-width: 760px) { .career-evidence-grid { grid-template-columns: 1fr; } }
   .career-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
   .career-description { line-height: 1.7; }
   .career-task-list { margin-bottom: 1.2rem; }

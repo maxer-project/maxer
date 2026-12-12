@@ -3,9 +3,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CAREER_QUESTION_COUNT, CAREER_TOTAL_QUESTION_COUNT, CAREER_QUESTION_GROUPS, CAREER_WORK_VALUES, careerInterestFitForCorrelation, type CareerAssessmentAnswers } from '#lib/career-assessment.js';
+import { DEFAULT_CAREER_EXPLORATION_PROFILE } from '#lib/career-exploration.js';
 import { addCareerLearningResource, buildCareerLearningGuide, deleteCareerLearningResource, getCareerJobSources, listCareerLearningResources, listHiddenCareerRecommendationUrls, setCareerRecommendationHidden } from './career-learning.js';
 import { deleteCareerFromWorkspace, getCareerWorkspace, listCareerWorkspaces, saveCareerToWorkspace, updateCareerWorkspace } from './career-workspace.js';
-import { deleteCareerAssessment as removeSavedCareerAssessment, findCareersFromDescription, getCareerDataStatus, getCareerDetail, getCareerAssessmentHistory, searchCareerCatalog } from './career-discovery.js';
+import { deleteCareerAssessment as removeSavedCareerAssessment, findCareersFromDescription, getCareerDataStatus, getCareerDetail, getCareerAssessmentHistory, getCareerActivityOptions, getCareerKnowledgeOptions, searchCareerCatalog } from './career-discovery.js';
 import { getDatabase } from './db/index.js';
 import { GET as getCareerAssessment, POST as createCareerAssessment } from '../../routes/api/career-assessments/+server.js';
 import { PUT as updateCareerAssessment, DELETE as deleteCareerAssessment } from '../../routes/api/career-assessments/[id]/+server.js';
@@ -61,7 +62,7 @@ function answers(): CareerAssessmentAnswers {
     trainingCommitment: 'four-years',
     minimumAnnualPay: 65000,
     priority: 'interest',
-    rankingWeights: { interest: 5, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 0, resumeSkills: 0 }
+    rankingWeights: { interest: 5, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 0, resumeSkills: 0, workActivities: 0, knowledge: 0 }
   };
 }
 
@@ -86,6 +87,9 @@ beforeAll(() => {
   const addJobZone = client.prepare('INSERT INTO onet_occupation_job_zones(occupation_code,job_zone) VALUES(?,?)');
   const addTransferableSkill = client.prepare('INSERT INTO onet_occupation_transferable_skills(occupation_code,element_id,skill_name,importance_score,level_score) VALUES(?,?,?,?,?)');
   const addSoftwareSkill = client.prepare('INSERT INTO onet_occupation_software_skills(occupation_code,element_id,software_skill,hot_technology,in_demand) VALUES(?,?,?,?,?)');
+  const addEducationCategory = client.prepare('INSERT INTO onet_education_categories(element_id,scale_id,category,category_description) VALUES(?,?,?,?)');
+  const addWorkContextCategory = client.prepare('INSERT INTO onet_work_context_categories(element_id,scale_id,category,category_description) VALUES(?,?,?,?)');
+  const addOccupationEvidence = client.prepare('INSERT INTO onet_occupation_evidence(occupation_code,domain,element_id,element_name,scale_id,scale_name,category,data_value,sample_size,standard_error,lower_ci_bound,upper_ci_bound,recommend_suppress,not_relevant,date_updated,domain_source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
   const addResumeProfile = client.prepare('INSERT INTO resume_profiles(id,source_resume_id,profile_json,confirmed_at) VALUES(1,NULL,?,?)');
   const addResumeSkill = client.prepare("INSERT INTO resume_profile_entries(id,profile_id,source_resume_id,section,entry_type,group_id,sort_order,category,title,organization,start_date,end_date,value,source_text,evidence_hash,updated_at) VALUES(?,1,NULL,'skills','skill',NULL,?,NULL,NULL,NULL,NULL,NULL,?,?,?,?)");
   const codes = ['R', 'I', 'A', 'S', 'E', 'C'];
@@ -107,6 +111,7 @@ beforeAll(() => {
     }
     const specialtyCode = '10-1000.01';
     addOccupation.run(specialtyCode, 'Specialty Instrument Technician', 'Maintains and calibrates specialized measurement instruments.');
+    addOccupation.run('99-9999.00', 'Summary Taxonomy Occupation', 'A taxonomy-only summary entry without individual occupational ratings.');
     addJobZone.run(specialtyCode, 2);
     codes.forEach((interest, position) => addInterest.run(specialtyCode, interest, [4, 5, 3, 2, 2, 4][position]!));
     addTask.run(specialtyCode, '1', 'Calibrate specialized measurement instruments and document test results.', 'Core');
@@ -117,6 +122,19 @@ beforeAll(() => {
     addTransferableSkill.run(specialtyCode, '1.A.1.c', 'Critical Thinking', 4.2, 6);
     addSoftwareSkill.run(specialtyCode, '1.A.2.a', 'Python', 1, 1);
     addSoftwareSkill.run(specialtyCode, '1.A.2.b', 'Microsoft Excel', 1, 1);
+    addOccupationEvidence.run(specialtyCode, 'work-activities', '4.A.1.a.1', 'Getting Information', 'IM', 'Importance', -1, 5, 30, 0.1, 4.8, 5.0, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'work-activities', '4.A.1.a.2', 'Identifying Objects, Actions, and Events', 'IM', 'Importance', -1, 4, 30, 0.1, 3.8, 4.2, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'work-activities', '4.A.1.a.3', 'Inspecting Equipment, Structures, or Material', 'IM', 'Importance', -1, 2, 30, 0.1, 1.8, 2.2, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'knowledge', '2.C.1.a', 'Computers and Electronics', 'IM', 'Importance', -1, 5, 30, 0.1, 4.8, 5.0, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'knowledge', '2.C.2.a', 'Engineering and Technology', 'IM', 'Importance', -1, 4, 30, 0.1, 3.8, 4.2, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'knowledge', '2.A.1.a', 'Mathematics', 'IM', 'Importance', -1, 2, 30, 0.1, 1.8, 2.2, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'work-context', '4.C.1.a.1', 'Face-to-Face Discussions', 'IM', 'Importance', -1, 5, 30, 0.1, 4.8, 5.0, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'work-context', '4.C.1.a.2', 'Work With Work Group or Team', 'IM', 'Importance', -1, 4, 30, 0.1, 3.8, 4.2, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'work-context', '4.C.1.a.3', 'Time Pressure', 'IM', 'Importance', -1, 2, 30, 0.1, 1.8, 2.2, 0, 0, '2026-08', 'Analyst');
+    addOccupationEvidence.run(specialtyCode, 'work-context', '4.C.1.a.1', 'Face-to-Face Discussions', 'CXP', 'Context (Categories 1-5)', 5, 65, 30, 0.1, 61, 69, 0, 0, '2026-08', 'Analyst');
+    addEducationCategory.run('2.D.1', 'RL', 6, 'Bachelor degree');
+    addWorkContextCategory.run('4.C.1.a.1', 'CXP', 5, 'Constant contact with others');
+    addOccupationEvidence.run(specialtyCode, 'education', '2.D.1', 'Required Level of Education', 'RL', 'Required Level of Education', 6, 62, 30, 0.1, 61, 63, 0, 0, '2026-08', 'Analyst');
     addResumeProfile.run('{}', now);
     for (const [index, skill] of ['Troubleshooting', 'Quality Control Analysis', 'Critical Thinking', 'Python', 'Excel'].entries()) {
       addResumeSkill.run('career-skill-fixture-' + index, index, skill, skill, 'a'.repeat(64), now);
@@ -160,7 +178,7 @@ describe('Find My Career data and API', () => {
     expect(CAREER_TOTAL_QUESTION_COUNT).toBe(66);
     expect(getCareerDataStatus()).toMatchObject({
       ready: true,
-      occupations: 802,
+      occupations: 803,
       interestProfiles: 4812,
       tasks: 804,
       workValueRows: 4812,
@@ -198,22 +216,26 @@ describe('Find My Career data and API', () => {
     expect(response.status).toBe(200);
     const payload = await response.json() as { assessment: { id: string; matches: Array<{ soc: string; onetCode: string; title: string; matchScore: number; jobZone: number; interestCorrelation: number; interestFit: string | null; medianAnnualWage: number | null; workValueFit: number | null; rankingFactors?: Record<string, number | null>; rankingCoverage?: number }> } };
     expect(payload.assessment.id).toMatch(/^[0-9a-f-]{36}$/i);
-    expect(payload.assessment.matches).toHaveLength(40);
+    expect(payload.assessment.matches.length).toBeGreaterThan(40);
     expect(new Set(payload.assessment.matches.map((match) => match.jobZone)).size).toBe(4);
-    expect([2, 3, 4, 5].every((zone) => payload.assessment.matches.filter((match) => match.jobZone === zone).length <= 10)).toBe(true);
+    expect([2, 3, 4, 5].every((zone) => payload.assessment.matches.filter((match) => match.jobZone === zone).length > 10)).toBe(true);
     expect(payload.assessment.matches.every((match, index, matches) =>
-      index === 0 || interestFitOrder(match.interestCorrelation) >= interestFitOrder(matches[index - 1]!.interestCorrelation)
+      index === 0 || match.matchScore <= matches[index - 1]!.matchScore
     )).toBe(true);
     expect(payload.assessment.matches.every((match, index, matches) =>
-      index === 0 || interestFitOrder(match.interestCorrelation) !== interestFitOrder(matches[index - 1]!.interestCorrelation) ||
-        match.matchScore <= matches[index - 1]!.matchScore
+      index === 0 || match.matchScore !== matches[index - 1]!.matchScore ||
+        interestFitOrder(match.interestCorrelation) >= interestFitOrder(matches[index - 1]!.interestCorrelation)
     )).toBe(true);
     expect(payload.assessment.matches.every((match) => match.rankingFactors !== undefined)).toBe(true);
     expect(payload.assessment.matches.every((match) => match.rankingCoverage === 100)).toBe(true);
     expect(payload.assessment.matches.every((match) => match.rankingFactors?.taskPreferences === null && match.rankingFactors?.resumeSkills === null)).toBe(true);
     expect(payload.assessment.matches.every((match) => match.matchScore >= 0 && match.matchScore <= 100)).toBe(true);
-    expect(payload.assessment.matches.every((match) => ['Best Fit', 'Great Fit', 'Good Fit'].includes(match.interestFit ?? ''))).toBe(true);
-    expect(payload.assessment.matches.every((match) => typeof match.interestCorrelation === 'number' && match.interestCorrelation >= 0)).toBe(true);
+    expect(payload.assessment.matches.every((match) =>
+      ['Best Fit', 'Great Fit', 'Good Fit'].includes(match.interestFit ?? '')
+    )).toBe(true);
+    expect(payload.assessment.matches.every((match) =>
+      typeof match.interestCorrelation === 'number' && match.interestCorrelation >= 0
+    )).toBe(true);
     expect(payload.assessment.matches.every((match) => match.medianAnnualWage !== null)).toBe(true);
 
     getDatabase().sqlite.prepare('UPDATE career_assessments SET matches_json=? WHERE id=?')
@@ -225,7 +247,7 @@ describe('Find My Career data and API', () => {
     expect(saved.assessment.answers).toEqual(answers());
     expect(saved.assessments).toHaveLength(1);
     expect(saved.assessment.matches.every((match, index, matches) =>
-      index === 0 || interestFitOrder(match.interestCorrelation) >= interestFitOrder(matches[index - 1]!.interestCorrelation)
+      index === 0 || match.matchScore <= matches[index - 1]!.matchScore
     )).toBe(true);
     expect(payload.assessment.matches.some((match) => match.workValueFit !== null)).toBe(true);
 
@@ -244,6 +266,41 @@ describe('Find My Career data and API', () => {
     expect(detail?.relatedCareers.length).toBeGreaterThan(0);
   });
 
+
+  it('normalizes legacy exploration preference maps when loading saved assessments', async () => {
+    const profile = {
+      ...DEFAULT_CAREER_EXPLORATION_PROFILE,
+      workModes: ['analysis' as const],
+      activityRatings: { '4.A.1.a.1': 5 },
+      knowledgeRatings: { '2.C.1.a': 4 }
+    };
+    const response = await createCareerAssessment(requestEvent('POST', '/api/career-assessments', {
+      ...answers(),
+      explorationProfile: profile
+    }));
+    expect(response.status).toBe(200);
+    const payload = await response.json() as { assessment: { id: string } };
+    const assessmentId = payload.assessment.id;
+    const client = getDatabase().sqlite;
+
+    try {
+      const row = client.prepare('SELECT answers_json FROM career_assessments WHERE id=?').get(assessmentId) as { answers_json: string };
+      const storedAnswers = JSON.parse(row.answers_json) as { explorationProfile: Record<string, unknown> };
+      delete storedAnswers.explorationProfile.activityRatings;
+      delete storedAnswers.explorationProfile.knowledgeRatings;
+      client.prepare('UPDATE career_assessments SET answers_json=? WHERE id=?')
+        .run(JSON.stringify(storedAnswers), assessmentId);
+
+      const saved = getCareerAssessmentHistory().find((item) => item.id === assessmentId);
+      expect(saved?.answers.explorationProfile).toMatchObject({
+        workModes: ['analysis'],
+        activityRatings: {},
+        knowledgeRatings: {}
+      });
+    } finally {
+      removeSavedCareerAssessment(assessmentId);
+    }
+  });
 
   it('keeps an assessment successful when its optional progress reward fails', async () => {
     const client = getDatabase().sqlite;
@@ -283,10 +340,15 @@ describe('Find My Career data and API', () => {
     const interestPayload = await interestOnly.json() as { assessment: { id: string; matches: Array<{ soc: string; matchScore: number; interestCorrelation: number | null; interestFit: string | null; rankingFactors: Record<string, number | null> }> } };
     const payPayload = await payOnly.json() as { assessment: { id: string; matches: Array<{ soc: string; matchScore: number; interestCorrelation: number | null; interestFit: string | null; rankingFactors: Record<string, number | null> }> } };
     expect(interestPayload.assessment.matches.map((match) => match.soc)).not.toEqual(payPayload.assessment.matches.map((match) => match.soc));
+    expect(interestPayload.assessment.matches.length).toBeGreaterThan(0);
+    expect(interestPayload.assessment.matches.every((match) =>
+      typeof match.interestCorrelation === 'number' && match.interestCorrelation >= 0
+    )).toBe(true);
     expect(payPayload.assessment.matches.some((match) => match.rankingFactors.pay === 100)).toBe(true);
     expect(payPayload.assessment.matches.every((match, index, matches) =>
-      index === 0 || interestFitOrder(match.interestCorrelation) >= interestFitOrder(matches[index - 1]!.interestCorrelation)
+      index === 0 || match.matchScore <= matches[index - 1]!.matchScore
     )).toBe(true);
+    expect(payPayload.assessment.matches[0]?.rankingFactors.pay).toBe(100);
     expect(payPayload.assessment.matches.some((match) => match.interestCorrelation !== null && match.interestCorrelation < 0 && match.interestFit === null)).toBe(true);
     expect(interestPayload.assessment.matches[0]?.rankingFactors.pay).toBeGreaterThanOrEqual(0);
     removeSavedCareerAssessment(interestPayload.assessment.id);
@@ -296,7 +358,7 @@ describe('Find My Career data and API', () => {
   it('uses only confirmed resume skills and O*NET skill evidence for resume overlap ranking', async () => {
     const response = await createCareerAssessment(requestEvent('POST', '/api/career-assessments', {
       ...answers(),
-      rankingWeights: { interest: 0, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 0, resumeSkills: 5 }
+      rankingWeights: { interest: 0, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 0, resumeSkills: 5, workActivities: 0, knowledge: 0 }
     }));
     expect(response.status).toBe(200);
     const payload = await response.json() as { assessment: { id: string; matches: Array<{ onetCode: string; matchScore: number; rankingFactors: Record<string, number | null>; rankingCoverage: number }> } };
@@ -307,6 +369,101 @@ describe('Find My Career data and API', () => {
     expect(specialtyMatch?.matchScore).toBe(specialtyMatch?.rankingFactors.resumeSkills);
     expect(payload.assessment.matches.every((match) => match.rankingFactors.resumeSkills === null || match.onetCode === '10-1000.01')).toBe(true);
     removeSavedCareerAssessment(payload.assessment.id);
+  });
+
+  it('compares subject preferences with O*NET occupation knowledge ratings', async () => {
+    const response = await createCareerAssessment(requestEvent('POST', '/api/career-assessments', {
+      ...answers(),
+      explorationProfile: {
+        ...DEFAULT_CAREER_EXPLORATION_PROFILE,
+        knowledgeRatings: { '2.C.1.a': 5, '2.C.2.a': 4, '2.A.1.a': 2 }
+      },
+      rankingWeights: { interest: 0, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 0, resumeSkills: 0, workActivities: 0, knowledge: 5 }
+    }));
+    expect(response.status).toBe(200);
+    const payload = await response.json() as { assessment: { id: string; matches: Array<{ onetCode: string; interestFit: string | null; interestCorrelation: number | null; rankingFactors: Record<string, number | null> }> } };
+    expect(payload.assessment.matches).toHaveLength(1);
+    expect(payload.assessment.matches[0]).toMatchObject({
+      onetCode: '10-1000.01',
+      rankingFactors: { knowledge: 100 }
+    });
+    expect(payload.assessment.matches[0]?.interestFit).toBeDefined();
+    expect(payload.assessment.matches[0]?.interestCorrelation).toBeDefined();
+    removeSavedCareerAssessment(payload.assessment.id);
+  });
+
+  it('scores selected O*NET work activities independently of the official interest bands', async () => {
+    const response = await createCareerAssessment(requestEvent('POST', '/api/career-assessments', {
+      ...answers(),
+      explorationProfile: {
+        ...DEFAULT_CAREER_EXPLORATION_PROFILE,
+        activityRatings: { '4.A.1.a.1': 5, '4.A.1.a.2': 4, '4.A.1.a.3': 2 }
+      },
+      rankingWeights: { interest: 0, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 0, resumeSkills: 0, workActivities: 5 }
+    }));
+    expect(response.status).toBe(200);
+    const payload = await response.json() as { assessment: { id: string; matches: Array<{ onetCode: string; matchScore: number; interestCorrelation: number | null; interestFit: string | null; rankingFactors: Record<string, number | null> }> } };
+    expect(payload.assessment.matches).toHaveLength(1);
+    expect(payload.assessment.matches[0]).toMatchObject({
+      onetCode: '10-1000.01',
+      rankingFactors: { workActivities: 100 }
+    });
+    expect(payload.assessment.matches[0]?.interestFit).toBeDefined();
+    expect(payload.assessment.matches[0]?.interestCorrelation).toBeDefined();
+    removeSavedCareerAssessment(payload.assessment.id);
+  });
+
+  it('shows occupation evidence with readable education categories and quality metadata', () => {
+    const detail = getCareerDetail('10-1000.01');
+    expect(detail?.occupationEvidence).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        domain: 'education',
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            id: '2.D.1',
+            category: 6,
+            categoryDescription: 'Bachelor degree',
+            dataValue: 62,
+            sampleSize: 30,
+            lowerCiBound: 61,
+            upperCiBound: 63
+          })
+        ])
+      })
+    ]));
+    expect(detail?.occupationEvidence).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        domain: 'work-context',
+        scaleId: 'CXP',
+        scaleName: 'Context (Categories 1-5)',
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            id: '4.C.1.a.1',
+            category: 5,
+            categoryDescription: 'Constant contact with others',
+            dataValue: 65
+          })
+        ])
+      })
+    ]));
+    expect(detail?.occupationEvidence.some((group) => group.domain === 'abilities')).toBe(false);
+  });
+
+  it('exposes current work activity options only from unsuppressed O*NET importance rows', () => {
+    expect(getCareerActivityOptions()).toEqual([
+      { id: '4.A.1.a.1', label: 'Getting Information' },
+      { id: '4.A.1.a.2', label: 'Identifying Objects, Actions, and Events' },
+      { id: '4.A.1.a.3', label: 'Inspecting Equipment, Structures, or Material' }
+    ]);
+    expect(getCareerDataStatus().workActivityRows).toBe(3);
+    expect(getCareerDataStatus().workActivityDataAvailable).toBe(false);
+    expect(getCareerDataStatus().knowledgeRows).toBe(3);
+
+    expect(getCareerKnowledgeOptions()).toEqual([
+      { id: '2.A.1.a', label: 'Mathematics' },
+      { id: '2.C.1.a', label: 'Computers and Electronics' },
+      { id: '2.C.2.a', label: 'Engineering and Technology' }
+    ]);
   });
 
   it('uses rated O*NET tasks to personalize recommendations without mixing task fit into interest bands', async () => {
@@ -320,16 +477,19 @@ describe('Find My Career data and API', () => {
     });
     const response = await createCareerAssessment(requestEvent('POST', '/api/career-assessments', {
       ...answers(),
+      explorationProfile: { ...DEFAULT_CAREER_EXPLORATION_PROFILE, workModes: ['analysis', 'hands-on'] },
       rankingWeights: { interest: 0, pay: 0, growth: 0, openings: 0, training: 0, workValues: 0, taskPreferences: 5, resumeSkills: 0 }
     }));
     expect(response.status).toBe(200);
-    const payload = await response.json() as { assessment: { id: string; matches: Array<{ onetCode: string; matchScore: number; interestCorrelation: number | null; interestFit: string | null; rankingFactors: Record<string, number | null> }> } };
+    const payload = await response.json() as { assessment: { id: string; matches: Array<{ onetCode: string; matchScore: number; interestCorrelation: number | null; interestFit: string | null; rankingFactors: Record<string, number | null>; workStyleEvidence?: Array<{ mode: string; task: string }> }> } };
     const specialtyMatch = payload.assessment.matches.find((match) => match.onetCode === '10-1000.01');
     expect(specialtyMatch).toBeDefined();
     expect(specialtyMatch?.rankingFactors.taskPreferences).toBeGreaterThan(70);
     expect(specialtyMatch?.interestFit).toBeDefined();
     expect(specialtyMatch?.interestCorrelation).toBeDefined();
     expect(specialtyMatch?.matchScore).toBe(specialtyMatch?.rankingFactors.taskPreferences);
+    expect(specialtyMatch?.workStyleEvidence?.map((item) => item.mode)).toEqual(['analysis', 'hands-on']);
+    expect(specialtyMatch?.workStyleEvidence?.every((item) => item.task.length > 0)).toBe(true);
     removeSavedCareerAssessment(payload.assessment.id);
     deleteCareerFromWorkspace(1, '10-1000.01');
     deleteCareerFromWorkspace(1, '10-1000.00');
@@ -352,6 +512,38 @@ describe('Find My Career data and API', () => {
       title: 'Specialty Instrument Technician',
       soc: '10-1000',
       description: expect.stringContaining('measurement instruments')
+    });
+  });
+
+  it('includes taxonomy-only O*NET occupations in search without inventing personalized evidence', () => {
+    const all = searchCareerCatalog({
+      query: '', category: '', profileType: 'all', minimumAnnualPay: 0,
+      minimumGrowth: null, maximumEducation: null, sort: 'title', page: 1, pageSize: 30
+    });
+    expect(all.total).toBe(803);
+    const summary = searchCareerCatalog({
+      query: 'Summary Taxonomy', category: '', profileType: 'all', minimumAnnualPay: 0,
+      minimumGrowth: null, maximumEducation: null, sort: 'title', page: 1, pageSize: 10
+    });
+    expect(summary.total).toBe(1);
+    expect(summary.careers[0]).toMatchObject({
+      onetCode: '99-9999.00',
+      profileCoverage: 'taxonomy-only',
+      medianAnnualWage: null
+    });
+    expect(summary.careers[0]).not.toHaveProperty('matchScore');
+
+    expect(getCareerDetail('99-9999.00')).toMatchObject({
+      onetCode: '99-9999.00',
+      profileCoverage: 'taxonomy-only',
+      tasks: [],
+      matchScore: null,
+      interestScore: null,
+      interestCorrelation: null,
+      interestFit: null,
+      educationFit: null,
+      workValueFit: null,
+      assessmentMatch: null
     });
   });
 

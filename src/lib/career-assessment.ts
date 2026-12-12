@@ -1,3 +1,5 @@
+import { validateCareerExplorationProfile, type CareerExplorationProfile } from './career-exploration.js';
+
 export const CAREER_INTERESTS = [
   { code: 'R', label: 'Realistic', description: 'Hands-on work with tools, equipment, materials, or the outdoors.' },
   { code: 'I', label: 'Investigative', description: 'Research, analysis, science, and solving complex problems.' },
@@ -31,7 +33,9 @@ export const CAREER_RANKING_FACTORS = [
   { code: 'training', label: 'Training and education path', description: 'How well the typical preparation requirements fit your education and training plans.' },
   { code: 'workValues', label: 'Workplace values', description: 'Similarity to the workplace qualities you marked as important, using historical O*NET data.' },
   { code: 'taskPreferences', label: 'Tasks you actually enjoy', description: 'Similarity to real O*NET responsibilities you have marked appealing or not for me in saved career guides.' },
-  { code: 'resumeSkills', label: 'Resume skill overlap', description: 'Matches skills you explicitly listed in your confirmed resume profile to O*NET transferable and software skill lists. This is not a proficiency or qualification verification.' }
+  { code: 'resumeSkills', label: 'Resume skill overlap', description: 'Matches skills you explicitly listed in your confirmed resume profile to O*NET transferable and software skill lists. This is not a proficiency or qualification verification.' },
+  { code: 'workActivities', label: 'Work activities you prefer', description: 'Compares how much you enjoy specific activities with O*NET ratings of how important those activities are in the occupation. This is a transparent similarity signal, not an aptitude or job-satisfaction test.' },
+  { code: 'knowledge', label: 'Subjects and knowledge you enjoy', description: 'Compares subjects you want to learn and use with O*NET ratings of knowledge that matters in each occupation. This is a preference comparison, not a test of current knowledge or ability.' },
 ] as const;
 export type CareerRankingFactor = typeof CAREER_RANKING_FACTORS[number]['code'];
 export type CareerRankingWeights = Record<CareerRankingFactor, number>;
@@ -44,7 +48,9 @@ export const DEFAULT_CAREER_RANKING_WEIGHTS: CareerRankingWeights = {
   training: 3,
   workValues: 2,
   taskPreferences: 2,
-  resumeSkills: 2
+  resumeSkills: 2,
+  workActivities: 2,
+  knowledge: 2,
 };
 
 export function defaultCareerRankingWeights(priority: CareerPriority = 'interest'): CareerRankingWeights {
@@ -397,6 +403,7 @@ export interface CareerAssessmentAnswers {
   minimumAnnualPay: number;
   priority?: CareerPriority;
   rankingWeights?: CareerRankingWeights;
+  explorationProfile?: CareerExplorationProfile;
 }
 
 export type CareerInterestProfile = Record<CareerInterestCode, number>;
@@ -424,11 +431,13 @@ export function validateCareerAssessmentAnswers(value: unknown): value is Career
     CAREER_WORK_VALUES.every((item) => Number.isInteger((workValues as Record<string, unknown>)[item.code]) &&
       Number((workValues as Record<string, unknown>)[item.code]) >= 1 &&
       Number((workValues as Record<string, unknown>)[item.code]) <= 5));
+  const explorationProfile = input.explorationProfile;
+  const validExplorationProfile = explorationProfile === undefined || validateCareerExplorationProfile(explorationProfile);
   const rankingWeights = input.rankingWeights;
   const validRankingWeights = rankingWeights === undefined || Boolean(rankingWeights &&
     typeof rankingWeights === 'object' && !Array.isArray(rankingWeights) &&
     CAREER_RANKING_FACTORS.every(({ code }) =>
-      (code === 'taskPreferences' || code === 'resumeSkills') && !Object.hasOwn(rankingWeights, code) ||
+      (code === 'taskPreferences' || code === 'resumeSkills' || code === 'workActivities' || code === 'knowledge') && !Object.hasOwn(rankingWeights, code) ||
       Object.hasOwn(rankingWeights, code) &&
         Number.isInteger((rankingWeights as Record<string, unknown>)[code]) &&
         Number((rankingWeights as Record<string, unknown>)[code]) >= 0 &&
@@ -437,6 +446,7 @@ export function validateCareerAssessmentAnswers(value: unknown): value is Career
     Object.keys(rankingWeights).every((code) => CAREER_RANKING_FACTORS.some((factor) => factor.code === code)) &&
     CAREER_RANKING_FACTORS.some(({ code }) => Number((rankingWeights as Record<string, unknown>)[code] ?? 0) > 0));
   return validWorkValues &&
+    validExplorationProfile &&
     validRankingWeights &&
     validEducation.has(input.educationLevel as CareerEducationLevel) &&
     validTraining.has(input.trainingCommitment as CareerTrainingCommitment) &&
@@ -445,7 +455,7 @@ export function validateCareerAssessmentAnswers(value: unknown): value is Career
     Number.isInteger(input.minimumAnnualPay) &&
     input.minimumAnnualPay >= 0 &&
     input.minimumAnnualPay <= 400000 &&
-    Object.keys(input).every((key) => ['instrumentVersion', 'ratings', 'workValues', 'educationLevel', 'trainingCommitment', 'minimumAnnualPay', 'priority', 'rankingWeights'].includes(key));
+    Object.keys(input).every((key) => ['instrumentVersion', 'ratings', 'workValues', 'educationLevel', 'trainingCommitment', 'minimumAnnualPay', 'priority', 'rankingWeights', 'explorationProfile'].includes(key));
 }
 
 export function normalizeCareerAssessmentAnswers(answers: CareerAssessmentAnswers): CareerAssessmentAnswers {
@@ -458,7 +468,8 @@ export function normalizeCareerAssessmentAnswers(answers: CareerAssessmentAnswer
     instrumentVersion: answers.instrumentVersion ?? 1,
     workValues,
     priority: answers.priority ?? 'interest',
-    rankingWeights: normalizeCareerRankingWeights(answers.rankingWeights, answers.priority ?? 'interest')
+    rankingWeights: normalizeCareerRankingWeights(answers.rankingWeights, answers.priority ?? 'interest'),
+    ...(answers.explorationProfile ? { explorationProfile: { ...answers.explorationProfile, activityRatings: answers.explorationProfile.activityRatings ?? {}, knowledgeRatings: answers.explorationProfile.knowledgeRatings ?? {} } } : {})
   };
 }
 

@@ -17,6 +17,7 @@ import {
   type CareerAssessmentAnswers,
   type CareerInterestProfile
 } from '#lib/career-assessment.js';
+import { calculateKnowledgeSimilarity, calculateWorkActivitySimilarity, findCareerWorkStyleEvidence, type CareerActivityOption, type CareerWorkStyleEvidence } from '#lib/career-exploration.js';
 import { getDatabase } from './db/index.js';
 
 interface MarketOccupation {
@@ -52,6 +53,8 @@ interface OccupationProfile {
   tasks: Array<{ text: string; type: string }>;
   transferableSkills: Array<{ name: string; importanceScore: number; levelScore: number }>;
   softwareSkills: Array<{ name: string; hotTechnology: boolean; inDemand: boolean }>;
+  workActivities: Record<string, number>;
+  knowledge: Record<string, number>;
 }
 interface CareerMatch {
   soc: string;
@@ -74,6 +77,7 @@ interface CareerMatch {
   highlights: string[];
   rankingFactors?: Record<CareerRankingFactor, number | null>;
   rankingCoverage?: number;
+  workStyleEvidence?: CareerWorkStyleEvidence[];
 }
 export interface SavedCareerAssessment {
   id: string;
@@ -92,9 +96,13 @@ export interface CareerDataStatus {
   jobZoneRows: number;
   transferableSkillRows: number;
   softwareSkillRows: number;
+  occupationEvidenceRows: number;
+  workActivityRows: number;
+  knowledgeRows: number;
   careerSkillDataAvailable: boolean;
   confirmedResumeSkillCount: number;
   workValueDataAvailable: boolean;
+  workActivityDataAvailable: boolean;
   marketDataAvailable: boolean;
   marketDataStale: boolean;
 }
@@ -136,6 +144,24 @@ function readOccupationProfiles(includeMatchingEvidence = false): OccupationProf
     ORDER BY o.code
   `).all() as Array<{ code: string; title: string; description: string; interestCode: string; interestScore: number; jobZone: number | null }>;
   const grouped = new Map<string, OccupationProfile>();
+  const knowledgeRows = includeMatchingEvidence ? getDatabase().sqlite.prepare(
+    "SELECT occupation_code AS occupationCode,element_id AS elementId,data_value AS dataValue FROM onet_occupation_evidence WHERE domain='knowledge' AND scale_id='IM' AND category=-1 AND recommend_suppress=0 AND not_relevant=0 ORDER BY occupation_code,element_id"
+  ).all() as Array<{ occupationCode: string; elementId: string; dataValue: number }> : [];
+  const knowledgeByCode = new Map<string, OccupationProfile['knowledge']>();
+  for (const row of knowledgeRows) {
+    const knowledge = knowledgeByCode.get(row.occupationCode) ?? {};
+    knowledge[row.elementId] = Number(row.dataValue);
+    knowledgeByCode.set(row.occupationCode, knowledge);
+  }
+  const workActivityRows = includeMatchingEvidence ? getDatabase().sqlite.prepare(
+    "SELECT occupation_code AS occupationCode,element_id AS elementId,data_value AS dataValue FROM onet_occupation_evidence WHERE domain='work-activities' AND scale_id='IM' AND category=-1 AND recommend_suppress=0 AND not_relevant=0 ORDER BY occupation_code,element_id"
+  ).all() as Array<{ occupationCode: string; elementId: string; dataValue: number }> : [];
+  const workActivitiesByCode = new Map<string, OccupationProfile['workActivities']>();
+  for (const row of workActivityRows) {
+    const activities = workActivitiesByCode.get(row.occupationCode) ?? {};
+    activities[row.elementId] = Number(row.dataValue);
+    workActivitiesByCode.set(row.occupationCode, activities);
+  }
   const workValueRows = includeMatchingEvidence ? getDatabase().sqlite.prepare(
     'SELECT occupation_code AS occupationCode,value_code AS valueCode,value_score AS valueScore FROM onet_work_values'
   ).all() as Array<{ occupationCode: string; valueCode: string; valueScore: number }> : [];
@@ -184,7 +210,9 @@ function readOccupationProfiles(includeMatchingEvidence = false): OccupationProf
         workValues: workValuesByCode.get(row.code) ?? {},
         tasks: tasksByCode.get(row.code) ?? [],
         transferableSkills: transferableSkillsByCode.get(row.code) ?? [],
-        softwareSkills: softwareSkillsByCode.get(row.code) ?? []
+        softwareSkills: softwareSkillsByCode.get(row.code) ?? [],
+        workActivities: workActivitiesByCode.get(row.code) ?? {},
+        knowledge: knowledgeByCode.get(row.code) ?? {},
       };
       grouped.set(row.code, occupation);
     }
@@ -513,21 +541,12 @@ function careerInterestFitOrder(match: CareerMatch): number {
 }
 
 function sortCareerMatches(matches: readonly CareerMatch[]): CareerMatch[] {
-  const hasInterestCorrelation = matches.some((match) =>
-    typeof match.interestCorrelation === 'number' && Number.isFinite(match.interestCorrelation)
-  );
-  if (!hasInterestCorrelation) {
-    return matches.toSorted((left, right) =>
-      right.matchScore - left.matchScore ||
-      right.interestScore - left.interestScore ||
-      left.title.localeCompare(right.title)
-    );
-  }
   return matches.toSorted((left, right) =>
-    careerInterestFitOrder(left) - careerInterestFitOrder(right) ||
     right.matchScore - left.matchScore ||
+    careerInterestFitOrder(left) - careerInterestFitOrder(right) ||
     (typeof right.interestCorrelation === 'number' ? right.interestCorrelation : -Infinity) -
       (typeof left.interestCorrelation === 'number' ? left.interestCorrelation : -Infinity) ||
+    right.interestScore - left.interestScore ||
     left.title.localeCompare(right.title)
   );
 }
@@ -578,7 +597,13 @@ function rankCareerMatches(answers: CareerAssessmentAnswers, ownerId: number): C
         : null,
       resumeSkills: weights.resumeSkills > 0
         ? resumeSkillOverlapScore(profile, resumeSkillContext)
-        : null
+        : null,
+      workActivities: weights.workActivities > 0
+        ? calculateWorkActivitySimilarity(answers.explorationProfile?.activityRatings, profile.workActivities)
+        : null,
+      knowledge: weights.knowledge > 0
+        ? calculateKnowledgeSimilarity(answers.explorationProfile?.knowledgeRatings, profile.knowledge)
+        : null,
     };
     const legacyInterestWeight = answers.priority === 'interest' ? 0.68 : answers.priority === 'shorter-training' ? 0.5 : 0.58;
     const legacyEducationWeight = answers.priority === 'shorter-training' ? 0.2 : 0.1;
@@ -615,43 +640,40 @@ function rankCareerMatches(answers: CareerAssessmentAnswers, ownerId: number): C
       typicalEducation: occupationMarket?.typicalEducation ?? null,
       relatedWorkExperience: occupationMarket?.relatedWorkExperience ?? null,
       typicalOnTheJobTraining: occupationMarket?.typicalOnTheJobTraining ?? null,
-      highlights: highlightsFor(profile, person, occupationMarket, fit, workValueFit)
+      highlights: highlightsFor(profile, person, occupationMarket, fit, workValueFit),
+      workStyleEvidence: findCareerWorkStyleEvidence(answers.explorationProfile, profile.tasks)
     };
   });
   if (isOfficialShortForm) {
     const zonedProfiles = profiles.filter((profile) => profile.jobZone !== null);
     if (zonedProfiles.length < 800) throw new Error('O*NET Job Zone data is still being prepared. Start the Maxer worker and try again after the O*NET 31.0 career-data sync finishes.');
     const rankedMatches = matches.filter((match) => {
-      const hasSelectedSignal = CAREER_RANKING_FACTORS.some(({ code }) =>
-        weights[code] > 0 && match.rankingFactors?.[code] !== null && match.rankingFactors?.[code] !== undefined
+      const hasUsableNonInterestFactor = CAREER_RANKING_FACTORS.some(({ code }) =>
+        code !== 'interest' &&
+        weights[code] > 0 &&
+        typeof match.rankingFactors?.[code] === 'number'
       );
-      if (!hasSelectedSignal || match.jobZone === null || match.jobZone === undefined) return false;
-      const hasInterestMismatch = match.interestCorrelation !== null &&
-        match.interestCorrelation !== undefined && match.interestCorrelation < 0;
-      const hasAlternativeSignal = CAREER_RANKING_FACTORS.some(({ code }) =>
-        code !== 'interest' && weights[code] > 0 &&
-        match.rankingFactors?.[code] !== null && match.rankingFactors?.[code] !== undefined
-      );
-      return weights.interest === 0 || !hasInterestMismatch || hasAlternativeSignal;
-    }).toSorted((left, right) =>
-      right.matchScore - left.matchScore ||
-      left.title.localeCompare(right.title)
-    );
-    const zoneCounts = new Map<number, number>();
-    const selected: CareerMatch[] = [];
-    for (const match of rankedMatches) {
-      const zone = match.jobZone;
-      if (zone === undefined || zone === null) continue;
-      const count = zoneCounts.get(zone) ?? 0;
-      if (count >= 10) continue;
-      selected.push(match);
-      zoneCounts.set(zone, count + 1);
-      if (selected.length === 40) break;
-    }
-    return sortCareerMatches(selected);
+      const hasPositiveInterestMatch = weights.interest > 0 &&
+        typeof match.interestCorrelation === 'number' &&
+        match.interestCorrelation >= 0;
+      return hasUsableNonInterestFactor || hasPositiveInterestMatch;
+    });
+    return sortCareerMatches(rankedMatches);
   }
   return matches.toSorted((left, right) => right.matchScore - left.matchScore || right.interestScore - left.interestScore || left.title.localeCompare(right.title)).slice(0, 20);
 }
+export function getCareerActivityOptions(): CareerActivityOption[] {
+  return getDatabase().sqlite.prepare(
+    "SELECT DISTINCT element_id AS id,element_name AS label FROM onet_occupation_evidence WHERE domain='work-activities' AND scale_id='IM' AND category=-1 AND recommend_suppress=0 AND not_relevant=0 ORDER BY element_id LIMIT 50"
+  ).all() as CareerActivityOption[];
+}
+
+export function getCareerKnowledgeOptions(): CareerActivityOption[] {
+  return getDatabase().sqlite.prepare(
+    "SELECT DISTINCT element_id AS id,element_name AS label FROM onet_occupation_evidence WHERE domain='knowledge' AND scale_id='IM' AND category=-1 AND recommend_suppress=0 AND not_relevant=0 ORDER BY element_id LIMIT 50"
+  ).all() as CareerActivityOption[];
+}
+
 export function getCareerDataStatus(): CareerDataStatus {
   const client = getDatabase().sqlite;
   const occupations = (client.prepare('SELECT COUNT(*) AS count FROM onet_occupations').get() as { count: number }).count;
@@ -661,14 +683,24 @@ export function getCareerDataStatus(): CareerDataStatus {
   const jobZoneRows = (client.prepare('SELECT COUNT(*) AS count FROM onet_occupation_job_zones').get() as { count: number }).count;
   const transferableSkillRows = (client.prepare('SELECT COUNT(*) AS count FROM onet_occupation_transferable_skills').get() as { count: number }).count;
   const softwareSkillRows = (client.prepare('SELECT COUNT(*) AS count FROM onet_occupation_software_skills').get() as { count: number }).count;
+  const evidenceCounts = client.prepare(
+    'SELECT domain,COUNT(*) AS count FROM onet_occupation_evidence GROUP BY domain'
+  ).all() as Array<{ domain: string; count: number }>;
+  const evidenceByDomain = new Map(evidenceCounts.map((item) => [item.domain, item.count]));
+  const occupationEvidenceRows = evidenceCounts.reduce((sum, item) => sum + item.count, 0);
+  const workActivityRows = evidenceByDomain.get('work-activities') ?? 0;
+  const knowledgeRows = evidenceByDomain.get('knowledge') ?? 0;
+
   const confirmedResumeSkillCount = (client.prepare("SELECT COUNT(*) AS count FROM resume_profile_entries e INNER JOIN resume_profiles p ON p.id=e.profile_id WHERE p.id=1 AND p.confirmed_at IS NOT NULL AND e.section='skills' AND e.entry_type='skill'").get() as { count: number }).count;
   const market = readMarketSnapshot();
   return {
     ready: occupations >= 800 && interestProfiles >= 4000 && jobZoneRows >= 800,
     occupations, interestProfiles, tasks, workValueRows, jobZoneRows, transferableSkillRows, softwareSkillRows,
+    occupationEvidenceRows, workActivityRows, knowledgeRows,
     careerSkillDataAvailable: transferableSkillRows >= 15000 && softwareSkillRows >= 20000,
     confirmedResumeSkillCount,
     workValueDataAvailable: workValueRows >= 4000,
+    workActivityDataAvailable: workActivityRows >= 30000,
     marketDataAvailable: Boolean(market?.occupations?.length),
     marketDataStale: market?.stale ?? true
   };
@@ -686,7 +718,7 @@ function savedAssessmentFromRow(row: CareerAssessmentRow): SavedCareerAssessment
       id: row.id,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt || row.createdAt,
-      answers: JSON.parse(row.answers) as CareerAssessmentAnswers,
+      answers: normalizeCareerAssessmentAnswers(JSON.parse(row.answers) as CareerAssessmentAnswers),
       interests: JSON.parse(row.interests) as CareerInterestProfile,
       matches: sortCareerMatches(matches)
     };
@@ -790,10 +822,21 @@ export interface CareerCatalogFilters {
   page: number;
   pageSize: number;
 }
-interface CareerCatalogItem extends CareerMatch {
+interface CareerCatalogItem {
+  soc: string;
+  onetCode: string;
+  title: string;
+  medianAnnualWage: number | null;
+  annualMeanWage: number | null;
+  growthPercent: number | null;
+  annualOpenings: number | null;
+  typicalEducation: string | null;
+  relatedWorkExperience: string | null;
+  typicalOnTheJobTraining: string | null;
   description: string;
   category: string;
   sampleTask: string | null;
+  profileCoverage: 'detailed' | 'taxonomy-only';
 }
 export interface CareerCatalogResult {
   careers: CareerCatalogItem[];
@@ -809,11 +852,17 @@ function careerCategory(soc: string): string {
 
 export function searchCareerCatalog(filters: CareerCatalogFilters): CareerCatalogResult {
   const client = getDatabase().sqlite;
-  const profiles = readOccupationProfiles();
+  const detailedProfiles = new Map(readOccupationProfiles().map((profile) => [profile.code, profile]));
+  const occupations = client.prepare(
+    "SELECT code,title,description FROM onet_occupations WHERE code GLOB '[0-9][0-9]-[0-9][0-9][0-9][0-9].[0-9][0-9]' ORDER BY code"
+  ).all() as Array<{ code: string; title: string; description: string }>;
   const market = marketBySoc(readMarketSnapshot());
   const taskRows = client.prepare(
     "SELECT occupation_code AS code,task_text AS text FROM onet_occupation_tasks WHERE lower(task_type)='core' ORDER BY occupation_code,task_id"
   ).all() as Array<{ code: string; text: string }>;
+  const titleRows = client.prepare(
+    'SELECT occupation_code AS code,title FROM onet_job_titles ORDER BY occupation_code,title'
+  ).all() as Array<{ code: string; title: string }>;
   const firstTask = new Map<string, string>();
   const allTasks = new Map<string, string[]>();
   for (const task of taskRows) {
@@ -822,42 +871,52 @@ export function searchCareerCatalog(filters: CareerCatalogFilters): CareerCatalo
     groupedTasks.push(task.text);
     allTasks.set(task.code, groupedTasks);
   }
+  const aliasesByCode = new Map<string, string[]>();
+  for (const item of titleRows) {
+    const aliases = aliasesByCode.get(item.code) ?? [];
+    aliases.push(item.title);
+    aliasesByCode.set(item.code, aliases);
+  }
   const queryTokens = filters.query.toLocaleLowerCase('en-US').trim().split(/\s+/).filter(Boolean);
   const careers: CareerCatalogItem[] = [];
-  for (const profile of profiles) {
-    const occupationMarket = market.get(profile.soc);
-    if (filters.category && profile.soc.slice(0, 2) !== filters.category) continue;
-    if (filters.profileType === 'core' && !profile.code.endsWith('.00')) continue;
-    if (filters.profileType === 'specialty' && profile.code.endsWith('.00')) continue;
+  for (const occupation of occupations) {
+    const code = occupation.code;
+    const soc = code.slice(0, 7);
+    if (!/^\d{2}-\d{4}$/.test(soc)) continue;
+    const profile = detailedProfiles.get(code);
+    const occupationMarket = market.get(soc);
+    if (filters.category && soc.slice(0, 2) !== filters.category) continue;
+    if (filters.profileType === 'core' && !code.endsWith('.00')) continue;
+    if (filters.profileType === 'specialty' && code.endsWith('.00')) continue;
     if (filters.minimumAnnualPay > 0 && (occupationMarket?.medianAnnualWage ?? -1) < filters.minimumAnnualPay) continue;
     if (filters.minimumGrowth !== null && (occupationMarket?.growthPercent ?? Number.NEGATIVE_INFINITY) < filters.minimumGrowth) continue;
     if (filters.maximumEducation !== null) {
       const required = educationRequirementLevel(occupationMarket?.typicalEducation);
-      if (required !== null && required > filters.maximumEducation) continue;
-      if (required === null) continue;
+      if (required === null || required > filters.maximumEducation) continue;
     }
-    const sampleTask = firstTask.get(profile.code) ?? null;
-    const searchable = [profile.title, profile.description, ...(allTasks.get(profile.code) ?? [])].join(' ').toLocaleLowerCase('en-US');
+    const sampleTask = firstTask.get(code) ?? null;
+    const searchable = [
+      occupation.title,
+      occupation.description,
+      ...(aliasesByCode.get(code) ?? []),
+      ...(allTasks.get(code) ?? [])
+    ].join(' ').toLocaleLowerCase('en-US');
     if (queryTokens.length && !queryTokens.every((token) => searchable.includes(token))) continue;
     careers.push({
-      soc: profile.soc,
-      onetCode: profile.code,
-      title: profile.title,
-      matchScore: 0,
-      interestScore: 0,
-      educationFit: 0,
+      soc,
+      onetCode: code,
+      title: occupation.title,
       medianAnnualWage: occupationMarket?.medianAnnualWage ?? null,
       annualMeanWage: occupationMarket?.annualMeanWage ?? null,
-      workValueFit: null,
       growthPercent: occupationMarket?.growthPercent ?? null,
       annualOpenings: occupationMarket?.annualOpenings ?? null,
       typicalEducation: occupationMarket?.typicalEducation ?? null,
       relatedWorkExperience: occupationMarket?.relatedWorkExperience ?? null,
       typicalOnTheJobTraining: occupationMarket?.typicalOnTheJobTraining ?? null,
-      description: profile.description,
-      category: careerCategory(profile.soc),
+      description: occupation.description,
+      category: careerCategory(soc),
       sampleTask,
-      highlights: []
+      profileCoverage: profile ? 'detailed' : 'taxonomy-only'
     });
   }
   careers.sort((left, right) => {
@@ -1009,10 +1068,39 @@ interface RelatedCareer {
   growthPercent: number | null;
 }
 
-export interface CareerDetail extends CareerMatch {
+interface CareerEvidenceItem {
+  id: string;
+  name: string;
+  scaleId: string;
+  scaleName: string;
+  category: number;
+  categoryDescription: string | null;
+  dataValue: number;
+  sampleSize: number | null;
+  standardError: number | null;
+  lowerCiBound: number | null;
+  upperCiBound: number | null;
+}
+
+interface CareerEvidenceGroup {
+  domain: 'abilities' | 'knowledge' | 'essential-skills' | 'education' | 'work-activities' | 'work-context';
+  scaleId: string;
+  scaleName: string;
+  items: CareerEvidenceItem[];
+}
+
+export interface CareerDetail extends Omit<CareerMatch, 'matchScore' | 'interestScore' | 'interestCorrelation' | 'interestFit' | 'educationFit' | 'workValueFit' | 'highlights' | 'rankingFactors' | 'rankingCoverage' | 'workStyleEvidence'> {
+  matchScore: number | null;
+  interestScore: number | null;
+  interestCorrelation: number | null;
+  interestFit: CareerInterestFit | null;
+  educationFit: number | null;
+  workValueFit: number | null;
+  highlights: string[];
   jobZone: number | null;
   description: string;
   tasks: Array<{ text: string; type: string }>;
+  occupationEvidence: CareerEvidenceGroup[];
   relatedCareers: RelatedCareer[];
   assessmentMatch: (Pick<CareerMatch, 'matchScore' | 'interestScore' | 'interestCorrelation' | 'jobZone' | 'educationFit' | 'workValueFit' | 'highlights'> & { interestFit: CareerInterestFit | null }) | null;
   marketReferencePeriod: string | null;
@@ -1022,6 +1110,7 @@ export interface CareerDetail extends CareerMatch {
   marketRefreshFailed: boolean;
   blsSourceUrl: string;
   onetSourceUrl: string;
+  profileCoverage: 'detailed' | 'taxonomy-only';
 }
 
 export function getCareerDetail(occupationCode: string): CareerDetail | null {
@@ -1031,6 +1120,8 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
     ? client.prepare("SELECT o.code,o.title,o.description,j.job_zone AS jobZone FROM onet_occupations o LEFT JOIN onet_occupation_job_zones j ON j.occupation_code=o.code WHERE o.code=? LIMIT 1").get(occupationCode) as { code: string; title: string; description: string; jobZone: number | null } | undefined
     : client.prepare("SELECT o.code,o.title,o.description,j.job_zone AS jobZone FROM onet_occupations o LEFT JOIN onet_occupation_job_zones j ON j.occupation_code=o.code WHERE substr(o.code,1,7)=? ORDER BY CASE WHEN o.code LIKE '%.00' THEN 0 ELSE 1 END,o.code LIMIT 1").get(occupationCode) as { code: string; title: string; description: string; jobZone: number | null } | undefined;
   if (!profile) return null;
+  const profileInterestCount = (client.prepare('SELECT COUNT(DISTINCT interest_code) AS count FROM onet_career_interests WHERE occupation_code=?').get(profile.code) as { count: number }).count;
+  const profileCoverage = profileInterestCount === 6 ? 'detailed' : 'taxonomy-only';
   const soc = profile.code.slice(0, 7);
   const tasks = client.prepare(`
     SELECT task_text AS text,task_type AS type FROM onet_occupation_tasks
@@ -1038,10 +1129,42 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
     ORDER BY CASE WHEN lower(task_type)='core' THEN 0 ELSE 1 END,task_id
     LIMIT 8
   `).all(profile.code) as Array<{ text: string; type: string }>;
+  const evidenceRows = client.prepare(
+    "SELECT e.domain,e.element_id AS id,e.element_name AS name,e.scale_id AS scaleId,e.scale_name AS scaleName,e.category,COALESCE(education_category.category_description,context_category.category_description) AS categoryDescription,e.data_value AS dataValue,e.sample_size AS sampleSize,e.standard_error AS standardError,e.lower_ci_bound AS lowerCiBound,e.upper_ci_bound AS upperCiBound FROM onet_occupation_evidence e LEFT JOIN onet_education_categories education_category ON e.domain='education' AND education_category.element_id=e.element_id AND education_category.scale_id=e.scale_id AND education_category.category=e.category LEFT JOIN onet_work_context_categories context_category ON e.domain='work-context' AND context_category.element_id=e.element_id AND context_category.scale_id=e.scale_id AND context_category.category=e.category WHERE e.occupation_code=? AND e.domain IN ('abilities','knowledge','essential-skills','education','work-activities','work-context') AND e.recommend_suppress=0 AND e.not_relevant=0 ORDER BY e.domain,e.scale_id,e.data_value DESC,e.element_id"
+  ).all(profile.code) as Array<CareerEvidenceItem & { domain: CareerEvidenceGroup['domain'] }>;
+  const evidenceByScale = new Map<string, CareerEvidenceGroup>();
+  for (const row of evidenceRows) {
+    const key = row.domain + ':' + row.scaleId;
+    const group = evidenceByScale.get(key) ?? {
+      domain: row.domain,
+      scaleId: row.scaleId,
+      scaleName: row.scaleName,
+      items: []
+    };
+    if (group.items.length < 8) {
+      group.items.push({
+        id: row.id,
+        name: row.name,
+        scaleId: row.scaleId,
+        scaleName: row.scaleName,
+        category: Number(row.category),
+        categoryDescription: row.categoryDescription ?? null,
+        dataValue: Number(row.dataValue),
+        sampleSize: row.sampleSize === null ? null : Number(row.sampleSize),
+        standardError: row.standardError === null ? null : Number(row.standardError),
+        lowerCiBound: row.lowerCiBound === null ? null : Number(row.lowerCiBound),
+        upperCiBound: row.upperCiBound === null ? null : Number(row.upperCiBound)
+      });
+    }
+    evidenceByScale.set(key, group);
+  }
+  const occupationEvidence = [...evidenceByScale.values()];
   const snapshot = readMarketSnapshot();
   const occupationMarket = marketBySoc(snapshot).get(soc);
   const assessment = getLatestCareerAssessment();
-  const assessmentMatch = assessment?.matches.find((item) => item.onetCode === profile.code) ?? assessment?.matches.find((item) => item.soc === soc && !item.onetCode);
+  const assessmentMatch = profileCoverage === 'detailed'
+    ? assessment?.matches.find((item) => item.onetCode === profile.code) ?? assessment?.matches.find((item) => item.soc === soc && !item.onetCode)
+    : undefined;
   const relatedRows = client.prepare(`
     SELECT related_code AS code,related_title AS title,relatedness_tier AS tier,position
     FROM onet_related_occupations WHERE occupation_code=?
@@ -1053,14 +1176,16 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
     const relatedSoc = item.code.slice(0, 7), relatedMarket = market.get(relatedSoc);
     return { soc: relatedSoc, onetCode: item.code, title: item.title, medianAnnualWage: relatedMarket?.medianAnnualWage ?? null, annualMeanWage: relatedMarket?.annualMeanWage ?? null, growthPercent: relatedMarket?.growthPercent ?? null };
   }).filter((item, index, list) => item.soc !== soc && list.findIndex((candidate) => candidate.soc === item.soc) === index).slice(0, 8);
-  const match: CareerMatch = {
-    soc, onetCode: profile.code, title: profile.title,
-    matchScore: assessmentMatch?.matchScore ?? 0,
-    interestScore: assessmentMatch?.interestScore ?? 0,
+  return {
+    soc,
+    onetCode: profile.code,
+    title: profile.title,
+    matchScore: assessmentMatch?.matchScore ?? null,
+    interestScore: assessmentMatch?.interestScore ?? null,
     interestCorrelation: assessmentMatch?.interestCorrelation ?? null,
     interestFit: assessmentMatch?.interestFit ?? null,
     jobZone: profile.jobZone,
-    educationFit: assessmentMatch?.educationFit ?? 0,
+    educationFit: assessmentMatch?.educationFit ?? null,
     medianAnnualWage: occupationMarket?.medianAnnualWage ?? null,
     annualMeanWage: occupationMarket?.annualMeanWage ?? null,
     workValueFit: assessmentMatch?.workValueFit ?? null,
@@ -1069,15 +1194,22 @@ export function getCareerDetail(occupationCode: string): CareerDetail | null {
     typicalEducation: occupationMarket?.typicalEducation ?? null,
     relatedWorkExperience: occupationMarket?.relatedWorkExperience ?? null,
     typicalOnTheJobTraining: occupationMarket?.typicalOnTheJobTraining ?? null,
-    highlights: assessmentMatch?.highlights ?? []
-  };
-  return {
-    ...match,
-    jobZone: profile.jobZone,
+    highlights: assessmentMatch?.highlights ?? [],
+    profileCoverage,
     description: profile.description,
     tasks,
+    occupationEvidence,
     relatedCareers,
-    assessmentMatch: assessmentMatch ? { matchScore: assessmentMatch.matchScore, interestScore: assessmentMatch.interestScore, interestCorrelation: assessmentMatch.interestCorrelation ?? null, interestFit: assessmentMatch.interestFit ?? null, jobZone: profile.jobZone, educationFit: assessmentMatch.educationFit, workValueFit: assessmentMatch.workValueFit, highlights: assessmentMatch.highlights } : null,
+    assessmentMatch: assessmentMatch ? {
+      matchScore: assessmentMatch.matchScore,
+      interestScore: assessmentMatch.interestScore,
+      interestCorrelation: assessmentMatch.interestCorrelation ?? null,
+      interestFit: assessmentMatch.interestFit ?? null,
+      jobZone: profile.jobZone,
+      educationFit: assessmentMatch.educationFit,
+      workValueFit: assessmentMatch.workValueFit,
+      highlights: assessmentMatch.highlights
+    } : null,
     marketReferencePeriod: snapshot?.employmentReferencePeriod ?? null,
     marketPublishedAt: snapshot?.projectionsPublishedAt ?? null,
     marketFetchedAt: snapshot?.fetchedAt ?? null,
