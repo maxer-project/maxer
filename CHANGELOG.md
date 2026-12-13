@@ -6,6 +6,26 @@ This project follows the principles of [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.1.0-beta.3] - 2026-12-12
+
+### Added
+- Expanded Find My Career into a discovery-first assessment that supports starting without a known occupation.
+- Added a career decision profile for work modes, environment, collaboration, pace, priorities, training investment, preparation timeline, and dealbreakers.
+- Added occupation-level work evidence and practical career-validation guidance while keeping O*NET interest scoring separate from exploratory planning prompts.
+
+### Changed
+- Expanded occupation exploration with clearer coverage indicators and detailed O*NET evidence where source data is available.
+- Preserved the published 60-item O*NET Interest Profiler scoring and fit bands; supplementary task examples remain heuristic evidence and do not alter official scores.
+
+### Fixed
+- Improved compatibility when opening older career assessments and profiles that do not contain the newer activity and knowledge maps.
+- Corrected CI reliability issues affecting legacy career profile loading and cross-platform desktop packaging.
+
+### Beta notes
+- Back up the local workspace before upgrading. Do not downgrade over a migrated workspace; use a verified backup for rollback.
+- The supplemental career-decision prompts and keyword-based work examples are exploratory aids, not independently validated psychometric measures or proof of aptitude.
+
+
 ### Added
 - Added a separate unsigned prerelease workflow for Windows and macOS when code-signing/notarization credentials are unavailable.
 - Published complete portable Electron bundles for Windows, macOS, and Linux alongside native installers and their main executables.
