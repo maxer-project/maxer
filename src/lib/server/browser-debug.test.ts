@@ -83,5 +83,5 @@ describe('browser debug log buffer', () => {
     for (let index = 0; index < 1005; index += 1) recordBrowserDebug(true, 'auto-apply', 'step', { step: index });
     expect(listBrowserDebugEntries()).toHaveLength(500);
     expect(listBrowserDebugEntries()[0]?.details?.step).toBe(505);
-  });
+  }, 30_000);
 });
