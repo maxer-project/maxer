@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_CAREER_EXPLORATION_PROFILE } from './career-exploration.js';
 import {
   CAREER_ASSESSMENT_INSTRUMENT_VERSION,
   CAREER_QUESTION_GROUPS,
@@ -20,7 +21,8 @@ function validDraft(now: number) {
     educationLevel: 'high-school',
     trainingCommitment: 'open',
     minimumAnnualPay: 65000,
-    rankingWeights: { ...DEFAULT_CAREER_RANKING_WEIGHTS }
+    rankingWeights: { ...DEFAULT_CAREER_RANKING_WEIGHTS },
+    explorationProfile: { ...DEFAULT_CAREER_EXPLORATION_PROFILE, workModes: ['analysis'], priorities: ['income'], dealbreakers: [] }
   };
 }
 
@@ -29,6 +31,9 @@ describe('career assessment drafts', () => {
     const now = Date.now();
     const draft = validDraft(now);
     expect(parseCareerAssessmentDraft(JSON.stringify(draft), now)).toEqual(draft);
+    const legacyDraft = { ...draft };
+    delete (legacyDraft as Partial<typeof legacyDraft>).explorationProfile;
+    expect(parseCareerAssessmentDraft(JSON.stringify(legacyDraft), now)).not.toBeNull();
   });
 
   it('rejects malformed data, unsupported questions, and invalid ratings', () => {
@@ -39,6 +44,10 @@ describe('career assessment drafts', () => {
     expect(parseCareerAssessmentDraft(JSON.stringify({ ...draft, ratings: { 'ip-01': 6 } }), now)).toBeNull();
     expect(parseCareerAssessmentDraft(JSON.stringify({ ...draft, workValueRatings: { invented: 3 } }), now)).toBeNull();
     expect(parseCareerAssessmentDraft(JSON.stringify({ ...draft, rankingWeights: { ...draft.rankingWeights, interest: 7 } }), now)).toBeNull();
+    const previousWeights = { ...draft.rankingWeights } as Record<string, number>;
+    delete previousWeights.knowledge;
+    expect(parseCareerAssessmentDraft(JSON.stringify({ ...draft, rankingWeights: previousWeights }), now)).not.toBeNull();
+    expect(parseCareerAssessmentDraft(JSON.stringify({ ...draft, explorationProfile: { ...draft.explorationProfile, workModes: ['invented'] } }), now)).toBeNull();
   });
 
   it('rejects expired drafts and drafts from a different assessment instrument', () => {

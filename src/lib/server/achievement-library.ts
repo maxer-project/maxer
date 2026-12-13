@@ -3,7 +3,7 @@ import { getDatabase } from './db/index.js';
 
 const MAX_ACHIEVEMENT_RECORDS = 200;
 
-export const ACHIEVEMENT_CATEGORIES = [
+const ACHIEVEMENT_CATEGORIES = [
   'work',
   'project',
   'education',
@@ -12,8 +12,8 @@ export const ACHIEVEMENT_CATEGORIES = [
   'personal'
 ] as const;
 
-export type AchievementCategory = typeof ACHIEVEMENT_CATEGORIES[number];
-export type AchievementStatus = 'draft' | 'reviewed';
+type AchievementCategory = typeof ACHIEVEMENT_CATEGORIES[number];
+type AchievementStatus = 'draft' | 'reviewed';
 
 export interface AchievementRecord {
   id: string;

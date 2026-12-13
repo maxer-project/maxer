@@ -11,6 +11,11 @@
   ],
   "includeEntryExports": true,
   "ignoreFiles": [
+    ".agents/skills/impeccable/scripts/live-browser-dom.js",
+    ".agents/skills/impeccable/scripts/live-browser-ignores.js",
+    ".agents/skills/impeccable/scripts/live-browser-session.js",
+    ".agents/skills/impeccable/scripts/live-browser.js",
+    ".agents/skills/impeccable/scripts/modern-screenshot.umd.js",
     "examples/plugins/entry-level-helper/assets/plugin.css"
   ],
   "ignoreDependencies": [

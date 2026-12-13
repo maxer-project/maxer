@@ -1,3 +1,4 @@
+import { validateCareerExplorationProfile, type CareerExplorationProfile } from './career-exploration.js';
 import {
   CAREER_ASSESSMENT_INSTRUMENT_VERSION,
   CAREER_EDUCATION_OPTIONS,
@@ -32,6 +33,7 @@ export interface CareerAssessmentDraft {
   trainingCommitment: CareerTrainingCommitment;
   minimumAnnualPay: number;
   rankingWeights: CareerRankingWeights;
+  explorationProfile?: CareerExplorationProfile;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -48,11 +50,14 @@ function hasOnlyKnownRatings(value: unknown, knownKeys: Set<string>): value is R
 
 function hasValidRankingWeights(value: unknown): value is CareerRankingWeights {
   return isRecord(value) &&
-    Object.keys(value).length === CAREER_RANKING_FACTOR_CODES.size &&
+    Object.keys(value).length >= CAREER_RANKING_FACTOR_CODES.size - 5 &&
+    Object.keys(value).length <= CAREER_RANKING_FACTOR_CODES.size &&
     Object.entries(value).every(([code, weight]) =>
       CAREER_RANKING_FACTOR_CODES.has(code) && typeof weight === 'number' && Number.isInteger(weight) && weight >= 0 && weight <= 5
     ) &&
-    CAREER_RANKING_FACTORS.every((factor) => typeof value[factor.code] === 'number');
+    CAREER_RANKING_FACTORS.every((factor) =>
+      ['taskPreferences', 'resumeSkills', 'workActivities', 'knowledge'].includes(factor.code) || typeof value[factor.code] === 'number'
+    );
 }
 
 export function parseCareerAssessmentDraft(raw: string, now = Date.now()): CareerAssessmentDraft | null {
@@ -80,7 +85,8 @@ export function parseCareerAssessmentDraft(raw: string, now = Date.now()): Caree
     !Number.isSafeInteger(value.minimumAnnualPay) ||
     Number(value.minimumAnnualPay) < 0 ||
     Number(value.minimumAnnualPay) > 400000 ||
-    !hasValidRankingWeights(value.rankingWeights)
+    !hasValidRankingWeights(value.rankingWeights) ||
+    (value.explorationProfile !== undefined && !validateCareerExplorationProfile(value.explorationProfile))
   ) return null;
 
   return {
@@ -94,6 +100,7 @@ export function parseCareerAssessmentDraft(raw: string, now = Date.now()): Caree
     educationLevel: value.educationLevel as CareerEducationLevel,
     trainingCommitment: value.trainingCommitment as CareerTrainingCommitment,
     minimumAnnualPay: Number(value.minimumAnnualPay),
-    rankingWeights: value.rankingWeights as CareerRankingWeights
+    rankingWeights: value.rankingWeights as CareerRankingWeights,
+    ...(value.explorationProfile === undefined ? {} : { explorationProfile: value.explorationProfile as CareerExplorationProfile })
   };
 }

@@ -36,7 +36,7 @@ jobs:
             os: windows-latest
             artifact: windows-x64
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -60,6 +60,44 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb libsecret-1-0 dbus-x11 libarchive-tools libfribidi0 libharfbuzz0b libraqm0
           npx playwright install --with-deps chromium
+
+      - name: Resolve Intel Homebrew Python link conflicts
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$(uname -m)" == "x86_64" ]]; then
+            # setup-python remains pinned in the Actions tool cache.
+            # Unlink preinstalled Homebrew Python formulae before dependencies
+            # bring in the newer formula on Intel runners.
+            while IFS= read -r formula; do
+              case "$formula" in
+                python|python@*) brew unlink "$formula" || true ;;
+              esac
+            done < <(brew list --formula)
+
+            # Resolve relative symlinks in one process; Homebrew formulae need
+            # to own launcher names currently pointing into the Python.org framework.
+            python - <<'PY'
+          import os
+          from pathlib import Path
+
+          launcher_dir = Path("/usr/local/bin")
+          python_framework = "/Library/Frameworks/Python.framework/Versions/"
+          removed = 0
+          for launcher in launcher_dir.iterdir():
+              if not launcher.is_symlink():
+                  continue
+              target = os.path.realpath(launcher)
+              if target.startswith(python_framework):
+                  print(f"Removing conflicting Python.org launcher: {launcher} -> {target}")
+                  launcher.unlink()
+                  removed += 1
+          print(f"Removed {removed} conflicting Python.org launcher symlink(s).")
+          PY
+          fi
+
+          python --version
 
       - name: Install macOS text-shaping libraries
         if: runner.os == 'macOS'

@@ -3,7 +3,7 @@ import type { BrowserFinalApplicationReview } from './browser-assistance-review.
 import type { SubmissionPayloadSnapshot } from './application-submission-payload.js';
 import type { JunkieFormSnapshot } from './junkie/capture.js';
 
-export interface BrowserSubmissionSession {
+interface BrowserSubmissionSession {
   details: { applicationId: string; provider: BrowserProvider; host: string };
   page: BrowserPage;
   driverSession: Pick<BrowserDriverSession, 'isConnected'>;

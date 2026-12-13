@@ -213,12 +213,6 @@ export function searchEmployerBoardDirectory(options: EmployerBoardSearchOptions
   return { boards, total: matching.length, page, pageSize, pageCount: Math.ceil(matching.length / pageSize) };
 }
 
-export function listEmployerBoardDirectory(): EmployerBoardState[] {
-  const configuredSources = listConfiguredSources();
-  const sources = indexConfiguredSources(configuredSources);
-  const verifications = listBoardVerifications();
-  return allDirectoryEntries(configuredSources).map((entry) => mapBoard(entry, sources, verifications));
-}
 
 export function setEmployerBoardEnabled(id: string, enabled: boolean): EmployerBoardState {
   const entry = directoryById.get(id) ?? allDirectoryEntries(listConfiguredSources()).find((item) => item.id === id);

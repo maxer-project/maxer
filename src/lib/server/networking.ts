@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { getDatabase } from './db/index.js';
 
-export const NETWORKING_RELATIONSHIPS = ['recruiter', 'hiring_manager', 'colleague', 'mentor', 'peer', 'referral', 'other'] as const;
-export const NETWORKING_STATUSES = ['prospect', 'contacted', 'connected', 'inactive'] as const;
-export const NETWORKING_INTERACTION_KINDS = ['email', 'call', 'meeting', 'message', 'event', 'note'] as const;
+const NETWORKING_RELATIONSHIPS = ['recruiter', 'hiring_manager', 'colleague', 'mentor', 'peer', 'referral', 'other'] as const;
+const NETWORKING_STATUSES = ['prospect', 'contacted', 'connected', 'inactive'] as const;
+const NETWORKING_INTERACTION_KINDS = ['email', 'call', 'meeting', 'message', 'event', 'note'] as const;
 
-export type NetworkingRelationship = typeof NETWORKING_RELATIONSHIPS[number];
+type NetworkingRelationship = typeof NETWORKING_RELATIONSHIPS[number];
 export type NetworkingStatus = typeof NETWORKING_STATUSES[number];
-export type NetworkingInteractionKind = typeof NETWORKING_INTERACTION_KINDS[number];
+type NetworkingInteractionKind = typeof NETWORKING_INTERACTION_KINDS[number];
 
 export interface NetworkingContact {
   id: string;

@@ -68,7 +68,7 @@ interface RecommendationEngagement {
   clickThroughRate: number | null;
   sections: RecommendationSectionEngagement[];
 }
-export interface ApplicationOutcomeAnalytics {
+interface ApplicationOutcomeAnalytics {
   submitted: number;
   responses: number;
   interviews: number;

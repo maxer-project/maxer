@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getDataDirectory, getDatabase } from './db/index.js';
 import { extractResumeText, type ExtractedResumeProfile, type ResumeTextExtraction } from './resume-parsing.js';
@@ -264,13 +264,6 @@ export function deleteResumeDocument(id: string): boolean {
   return true;
 }
 
-export function removeAllResumeFiles(): void {
-  const directory = resumeDirectory();
-  if (!existsSync(directory)) return;
-  const info = lstatSync(directory);
-  if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('Resume storage directory is not a private directory.');
-  rmSync(directory, { recursive: true });
-}
 
 export function exportResumeFiles(): ResumeExportFile[] {
   const rows = getDatabase().sqlite.prepare('SELECT id, original_filename, media_type, size_bytes, sha256, storage_key, created_at FROM resume_documents ORDER BY created_at, id').all() as ResumeRow[];
