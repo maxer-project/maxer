@@ -262,7 +262,27 @@ try {
 
   for (const route of routes) {
     const response = await page.goto(new URL(route, origin).toString());
-    expect(response?.status() ?? 0, 'packaged route ' + route).toBe(200);
+    const status = response?.status() ?? 0;
+    if (status >= 500) {
+      let serverDiagnostics = [];
+      try {
+        const diagnosticResponse = await page.request.get(new URL('/api/debug/events?limit=30', origin).toString());
+        if (diagnosticResponse.ok()) {
+          const diagnosticPayload = await diagnosticResponse.json();
+          serverDiagnostics = (diagnosticPayload.events ?? [])
+            .filter((event) => event.scope === 'server' || event.scope === 'http')
+            .slice(-30)
+            .map(({ event, message, stack, details }) => ({ event, message, stack, details }));
+        } else {
+          serverDiagnostics = [{ message: 'Diagnostics endpoint returned HTTP ' + diagnosticResponse.status() }];
+        }
+      } catch (error) {
+        serverDiagnostics = [{ message: 'Could not retrieve sanitized server diagnostics: ' + (error instanceof Error ? error.message : String(error)) }];
+      }
+      expect(status, 'packaged route ' + route + '; sanitized server diagnostics: ' + JSON.stringify(serverDiagnostics)).toBe(200);
+    } else {
+      expect(status, 'packaged route ' + route).toBe(200);
+    }
     await expect(page.getByRole('main'), route + ' main landmark').toHaveCount(1);
     await expect(page.locator('h1').first(), route + ' page heading').toBeVisible();
     await expect(page.locator('body'), route + ' rendered content').not.toContainText('Internal Error');
