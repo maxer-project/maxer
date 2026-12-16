@@ -92,6 +92,39 @@ jobs:
       - name: Run full local validation gate
         run: npm run check:all
 
+      - name: Validate PDF font preparation scripts
+        run: |
+          node --check scripts/prepare-pdf-fonts.mjs
+          python -m py_compile scripts/prepare-pdf-fonts.py
+
+      - name: Verify generated PDF and icon font assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in \
+            manifest.json \
+            NotoSansCJK-Regular.ttf \
+            NotoSansCJKSC-Regular.ttf \
+            NotoSansCJKTC-Regular.ttf \
+            NotoSansCJKKR-Regular.ttf \
+            NotoEmoji-Regular.ttf \
+            NotoEmojiColor.rgba.zlib \
+            NotoEmojiColor.json \
+            MaterialSymbolsRounded.woff2 \
+            MaterialSymbolsOutlined.woff2 \
+            MaterialSymbolsSharp.woff2
+          do
+            test -s "static/fonts/generated/$file"
+          done
+
+      - name: Upload generated PDF and icon font assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: generated-pdf-font-assets
+          path: static/fonts/generated/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Run release-specific quality and recovery tests
         run: npm run test:pre-release-quality
 
@@ -145,83 +178,27 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
 
+      - name: Download generated PDF and icon font assets
+        uses: actions/download-artifact@v8
+        with:
+          name: generated-pdf-font-assets
+          path: static/fonts/generated
+
       - name: Set up Node.js runtime for the platform build
         uses: actions/setup-node@v7
         with:
           node-version: 26
 
-      - name: Set up Python for reproducible PDF font subsets
+      - name: Set up Python for build tooling
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
-      - name: Install Linux text-shaping libraries
+      - name: Install Linux desktop packaging dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb dbus-x11 libsecret-1-0 libarchive-tools libfribidi0 libharfbuzz0b libraqm0
-
-      - name: Install macOS text-shaping libraries
-        if: runner.os == 'macOS'
-        run: brew install fribidi harfbuzz libraqm
-
-      - name: Install Windows Python with Pillow RAQM
-        if: runner.os == 'Windows'
-        id: msys2
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          update: true
-          install: >-
-            mingw-w64-ucrt-x86_64-python
-            mingw-w64-ucrt-x86_64-python-pip
-            mingw-w64-ucrt-x86_64-python-pillow
-            mingw-w64-ucrt-x86_64-python-fonttools
-
-      - name: Configure the MSYS2 Python font toolchain
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
-        run: |
-          $msysPath = Join-Path $env:MSYS2_LOCATION 'ucrt64\bin'
-          $python = Join-Path $msysPath 'python.exe'
-          if (-not (Test-Path $python)) { throw 'MSYS2 Python was not installed.' }
-          Add-Content -Path $env:GITHUB_PATH -Value $msysPath
-          Add-Content -Path $env:GITHUB_ENV -Value "PYTHON=$python"
-          Add-Content -Path $env:GITHUB_ENV -Value "FRIBIDI_DLL_DIR=$msysPath"
-          & $python -m pip install --disable-pip-version-check --break-system-packages --no-deps fonttools==4.63.0
-
-      - name: Install font subsetter
-        if: runner.os != 'Windows'
-        run: python -m pip install --disable-pip-version-check -r requirements-pdf-fonts.txt
-
-      - name: Build macOS Pillow with RAQM support
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          brew install freetype pkgconf
-          export PKG_CONFIG_PATH="$(brew --prefix libraqm)/lib/pkgconfig:$(brew --prefix harfbuzz)/lib/pkgconfig:$(brew --prefix fribidi)/lib/pkgconfig:$(brew --prefix freetype)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-          pkg-config --modversion raqm
-          python -m pip install --disable-pip-version-check --force-reinstall --no-binary=Pillow Pillow==13.0.0
-
-      - name: Verify Linux and macOS Pillow RAQM support
-        if: runner.os != 'Windows'
-        run: |
-          python -c "from PIL import features; enabled = features.check_feature('raqm'); print('Pillow RAQM support:', enabled); assert enabled"
-          python -c "import fontTools; print('fontTools:', fontTools.__version__)"
-
-      - name: Verify Windows MSYS2 Pillow RAQM support
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          & $env:PYTHON -c "from PIL import features; enabled = features.check_feature('raqm'); print('Pillow RAQM support:', enabled); assert enabled"
-          & $env:PYTHON -c "import fontTools; print('fontTools:', fontTools.__version__)"
-
-      - name: Validate PDF font preparation scripts
-        run: |
-          node --check scripts/prepare-pdf-fonts.mjs
-          python -m py_compile scripts/prepare-pdf-fonts.py
+          sudo apt-get install -y --no-install-recommends xvfb dbus-x11 libsecret-1-0 libarchive-tools
 
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund

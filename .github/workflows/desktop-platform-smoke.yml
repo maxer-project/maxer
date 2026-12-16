@@ -17,8 +17,64 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  prepare-font-assets:
+    name: Prepare shared PDF and icon font assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 26
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install PDF text-shaping libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfribidi0 libharfbuzz0b libraqm0
+          python -m pip install --disable-pip-version-check -r requirements-pdf-fonts.txt
+
+      - name: Generate PDF and icon font assets
+        run: npm run prepare:pdf-fonts
+
+      - name: Verify generated PDF and icon font assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in \
+            manifest.json \
+            NotoSansCJK-Regular.ttf \
+            NotoSansCJKSC-Regular.ttf \
+            NotoSansCJKTC-Regular.ttf \
+            NotoSansCJKKR-Regular.ttf \
+            NotoEmoji-Regular.ttf \
+            NotoEmojiColor.rgba.zlib \
+            NotoEmojiColor.json \
+            MaterialSymbolsRounded.woff2 \
+            MaterialSymbolsOutlined.woff2 \
+            MaterialSymbolsSharp.woff2
+          do
+            test -s "static/fonts/generated/$file"
+          done
+
+      - name: Upload generated PDF and icon font assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: generated-pdf-font-assets
+          path: static/fonts/generated/
+          if-no-files-found: error
+          retention-days: 7
+
   packaged-smoke:
     name: Package and launch (${{ matrix.platform }})
+    needs: prepare-font-assets
     strategy:
       fail-fast: false
       matrix:
@@ -41,6 +97,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
+      - name: Download generated PDF and icon font assets
+        uses: actions/download-artifact@v8
+        with:
+          name: generated-pdf-font-assets
+          path: static/fonts/generated
+
       - name: Set up Node.js 26
         uses: actions/setup-node@v7
         with:
@@ -58,101 +120,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb libsecret-1-0 dbus-x11 libarchive-tools libfribidi0 libharfbuzz0b libraqm0
+          sudo apt-get install -y --no-install-recommends xvfb libsecret-1-0 dbus-x11 libarchive-tools
           npx playwright install --with-deps chromium
-
-      - name: Resolve Intel Homebrew Python link conflicts
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "$(uname -m)" == "x86_64" ]]; then
-            # setup-python remains pinned in the Actions tool cache.
-            # Unlink preinstalled Homebrew Python formulae before dependencies
-            # bring in the newer formula on Intel runners.
-            while IFS= read -r formula; do
-              case "$formula" in
-                python|python@*) brew unlink "$formula" || true ;;
-              esac
-            done < <(brew list --formula)
-
-            # Resolve relative symlinks in one process; Homebrew formulae need
-            # to own launcher names currently pointing into the Python.org framework.
-            python - <<'PY'
-          import os
-          from pathlib import Path
-
-          launcher_dir = Path("/usr/local/bin")
-          python_framework = "/Library/Frameworks/Python.framework/Versions/"
-          removed = 0
-          for launcher in launcher_dir.iterdir():
-              if not launcher.is_symlink():
-                  continue
-              target = os.path.realpath(launcher)
-              if target.startswith(python_framework):
-                  print(f"Removing conflicting Python.org launcher: {launcher} -> {target}")
-                  launcher.unlink()
-                  removed += 1
-          print(f"Removed {removed} conflicting Python.org launcher symlink(s).")
-          PY
-          fi
-
-          python --version
-
-      - name: Install macOS text-shaping libraries
-        if: runner.os == 'macOS'
-        run: brew install fribidi harfbuzz libraqm
-
-      - name: Install Windows Python with Pillow RAQM
-        if: runner.os == 'Windows'
-        id: msys2
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          update: true
-          install: >-
-            mingw-w64-ucrt-x86_64-python
-            mingw-w64-ucrt-x86_64-python-pip
-            mingw-w64-ucrt-x86_64-python-pillow
-            mingw-w64-ucrt-x86_64-python-fonttools
-
-      - name: Configure the MSYS2 Python font toolchain
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
-        run: |
-          $msysPath = Join-Path $env:MSYS2_LOCATION 'ucrt64\bin'
-          $python = Join-Path $msysPath 'python.exe'
-          if (-not (Test-Path $python)) { throw 'MSYS2 Python was not installed.' }
-          Add-Content -Path $env:GITHUB_PATH -Value $msysPath
-          Add-Content -Path $env:GITHUB_ENV -Value "PYTHON=$python"
-          Add-Content -Path $env:GITHUB_ENV -Value "FRIBIDI_DLL_DIR=$msysPath"
-          & $python -m pip install --disable-pip-version-check --break-system-packages --no-deps fonttools==4.63.0
-
-      - name: Install PDF font tooling
-        if: runner.os != 'Windows'
-        run: python -m pip install --disable-pip-version-check -r requirements-pdf-fonts.txt
-
-      - name: Build macOS Pillow with RAQM support
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          brew install freetype pkgconf
-          export PKG_CONFIG_PATH="$(brew --prefix libraqm)/lib/pkgconfig:$(brew --prefix harfbuzz)/lib/pkgconfig:$(brew --prefix fribidi)/lib/pkgconfig:$(brew --prefix freetype)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-          pkg-config --modversion raqm
-          python -m pip install --disable-pip-version-check --force-reinstall --no-binary=Pillow Pillow==13.0.0
-
-      - name: Verify Pillow RAQM support
-        if: runner.os != 'Windows'
-        run: python -c "from PIL import features; enabled = features.check_feature('raqm'); print('Pillow RAQM support:', enabled); assert enabled"
-
-      - name: Verify Windows MSYS2 Pillow RAQM support
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          & $env:PYTHON -c "from PIL import features; enabled = features.check_feature('raqm'); print('Pillow RAQM support:', enabled); assert enabled"
-          & $env:PYTHON -c "import fontTools; print('fontTools:', fontTools.__version__)"
 
       - name: Install browser dependencies
         if: runner.os != 'Linux'
